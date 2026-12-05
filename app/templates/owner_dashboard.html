@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Owner Dashboard — Universal License Management{% endblock %}
+{% block content %}
+<div x-data="licenseWorkbench()" x-init="loadSummary()" class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <h1 class="text-2xl font-bold">Dashboard 1: Platform Owner Control Center</h1>
+    <div class="flex gap-2">
+      <a href="/api/v1/analytics/export?format=csv" class="px-3 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm hover:bg-slate-700">Export CSV</a>
+      <a href="/api/v1/analytics/export?format=json" class="px-3 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm hover:bg-slate-700">Export JSON</a>
+      <a href="/api/v1/analytics/chart.png" target="_blank" class="px-3 py-1.5 rounded bg-sky-700 text-sm hover:bg-sky-600">Matplotlib PNG</a>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
+      <div class="text-slate-400 text-xs">Platform Users</div>
+      <div class="text-2xl font-bold text-emerald-400 mt-1">{{ user_count }}</div>
+    </div>
+    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
+      <div class="text-slate-400 text-xs">Filtered Licenses</div>
+      <div class="text-2xl font-bold text-sky-400 mt-1" x-text="summary.total_licenses"></div>
+    </div>
+    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
+      <div class="text-slate-400 text-xs">New Keys (Last 7d)</div>
+      <div class="text-2xl font-bold text-amber-400 mt-1" x-text="summary.new_keys_7d"></div>
+    </div>
+    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
+      <div class="text-slate-400 text-xs">Expiring Soon (7d)</div>
+      <div class="text-2xl font-bold text-rose-400 mt-1" x-text="summary.expiring_soon_count"></div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
+      <h2 class="text-sm font-semibold text-slate-300 mb-2">Users / Keys by Region</h2>
+      <canvas id="regionChart" height="140"></canvas>
+    </div>
+    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
+      <h2 class="text-sm font-semibold text-slate-300 mb-2">Licenses by Plan Duration</h2>
+      <canvas id="planChart" height="140"></canvas>
+    </div>
+  </div>
+
+  <div class="bg-slate-900 border border-slate-800 rounded-lg p-5">
+    <h2 class="text-lg font-semibold mb-3">Recent Audit Logs</h2>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="text-slate-400 border-b border-slate-800">
+          <tr><th class="py-2">Action</th><th class="py-2">Detail</th><th class="py-2">IP</th></tr>
+        </thead>
+        <tbody>
+          {% for log in recent_logs %}
+          <tr class="border-b border-slate-800/60">
+            <td class="py-2 font-mono text-emerald-300">{{ log.action }}</td>
+            <td class="py-2 text-slate-300">{{ log.detail }}</td>
+            <td class="py-2 text-slate-400">{{ log.ip_address }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3" class="py-4 text-slate-400">No audit entries yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<script src="/static/js/dashboard.js"></script>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Client License Portal — Universal License Management{% endblock %}
+{% block content %}
+<div x-data="clientChecker()" class="max-w-xl mx-auto bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-4">
+  <h1 class="text-2xl font-bold">Dashboard 3: Client License Activation &amp; Lock Status</h1>
+  <p class="text-slate-400 text-sm">Verify whether your license key is active or locked due to expiry / device limit.</p>
+
+  <form @submit.prevent="checkLicense()" class="space-y-3">
+    <input x-model="licenseKey" required placeholder="ULM-030D-XXXX-XXXX-XXXX-XXXX" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm font-mono" />
+    <input x-model="productSlug" required placeholder="product-slug" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+    <input x-model="machineId" required placeholder="Machine / Device ID" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+    <button type="submit" class="w-full py-2.5 rounded bg-emerald-600 hover:bg-emerald-500 font-semibold text-sm">Check &amp; Activate</button>
+  </form>
+
+  <template x-if="result">
+    <div class="p-4 rounded border text-sm space-y-1"
+         :class="result.locked ? 'bg-rose-950/60 border-rose-700 text-rose-200' : 'bg-emerald-950/60 border-emerald-700 text-emerald-200'">
+      <div><strong>State:</strong> <span x-text="result.locked ? 'LOCKED' : 'ACTIVE'"></span> (<span x-text="result.reason"></span>)</div>
+      <div><strong>Plan:</strong> <span x-text="result.plan_days"></span> days | <strong>Days Remaining:</strong> <span x-text="result.days_remaining"></span></div>
+    </div>
+  </template>
+</div>
+
+<script>
+  function clientChecker() {
+    return {
+      licenseKey: "",
+      productSlug: "my-tool",
+      machineId: "browser-client-01",
+      result: null,
+      async checkLicense() {
+        const res = await fetch("/api/v1/licenses/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            license_key: this.licenseKey.trim(),
+            product_slug: this.productSlug.trim(),
+            machine_id: this.machineId.trim(),
+            hostname: "client-portal"
+          })
+        });
+        this.result = await res.json();
+      }
+    };
+  }
+</script>
+{% endblock %}

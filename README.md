@@ -1,16 +1,14 @@
-# Universal License Management System (ULMS)
+# Universal License Management
 
-ULMS is a production-oriented software licensing platform providing centralized license issuance, trial management with anti-abuse controls, transactional device seat enforcement, Ed25519 cryptographic entitlement signing, offline grace-period verification, a publishable Python SDK (`universal_license_manager`), a versioned REST API (`/api/v1`), and role-separated Admin, Developer, and Customer web dashboards.
+SQLite 3 + FastAPI + Jinja2 + Tailwind CSS + Alpine.js + Chart.js/Matplotlib licensing platform with `7, 30, 90, 180, and 365`-day plans, device binding, expiry locking, owner self-lock enforcement, rate limiting, local/cloud backups, and a `pip`-installable Python SDK (`universal-license-sdk`).
 
-## Architecture Overview
+## 1. Setup & Installation (Python 3.9+)
 
-- **Backend (`backend/`)**: FastAPI, SQLAlchemy 2.x, Pydantic v2, Alembic, PostgreSQL, Ed25519 token signing, RBAC, audit logging, and background workers.
-- **Python SDK (`sdk/python/`)**: `universal_license_manager` (`PEP 517`/`PEP 518` compliant) supporting trial starts, license activation, online/offline verification, device deactivation, structured logging, retries, and typed exceptions.
-- **Frontend (`frontend/`)**: Next.js App Router, TypeScript, and Tailwind CSS with dedicated Admin, Developer, and Customer portals.
-- **Multi-Language Integration (`docs/`)**: REST + OpenAPI 3.1 guides so applications in Python, Node.js/Next.js, PHP/Laravel, Java, C#/.NET, Go, or Ruby can integrate cleanly.
-
-## Security & Operational Realities
-
-- **No client-side silver bullet**: Client SDKs and local checks cannot prevent determined reverse engineering, memory patching, or binary modification. Pair SDK enforcement with server-side API validation for high-value features.
-- **Offline grace limits**: Offline verification relies on cached Ed25519-signed entitlements and grace windows; immediate remote revocation requires network re-validation.
-- **Payment gateway extension point**: Payment and subscription billing hooks are structured as clean extension points until external payment gateway credentials are configured.
+```bash
+cd universal-license-management
+python -m venv env
+env\Scripts\activate          # Linux/macOS: source env/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+pip install --no-cache-dir -e ./sdk/python_license_sdk
+copy .env.example .env         # Linux/macOS: cp .env.example .env

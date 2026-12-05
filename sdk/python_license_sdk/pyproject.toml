@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "universal-license-sdk"
+version = "0.2.0"
+description = "Client SDK for enforcing 7, 30, 90, 180, and 365 day licenses in Python applications"
+requires-python = ">=3.9"
+dependencies = [
+  "httpx>=0.27.0"
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["python_license_sdk*"]

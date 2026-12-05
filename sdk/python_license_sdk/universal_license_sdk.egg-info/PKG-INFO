@@ -1,0 +1,6 @@
+Metadata-Version: 2.4
+Name: universal-license-sdk
+Version: 0.2.0
+Summary: Client SDK for enforcing 7, 30, 90, 180, and 365 day licenses in Python applications
+Requires-Python: >=3.9
+Requires-Dist: httpx>=0.27.0

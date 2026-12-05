@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Developer Dashboard — Universal License Management{% endblock %}
+{% block content %}
+<div x-data="licenseWorkbench()" x-init="loadSummary()" class="space-y-6">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h1 class="text-2xl font-bold">Dashboard 2: Developer License &amp; Analytics Studio</h1>
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="/api/v1/analytics/export?format=csv" class="px-3 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm">Export CSV</a>
+      <a href="/api/v1/analytics/export?format=json" class="px-3 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm">Export JSON</a>
+      <label class="px-3 py-1.5 rounded bg-emerald-700 hover:bg-emerald-600 text-sm cursor-pointer">
+        Import CSV/JSON
+        <input type="file" accept=".csv,.json" class="hidden" @change="uploadImportFile($event)" />
+      </label>
+    </div>
+  </div>
+
+  <template x-if="importResult">
+    <div class="p-3 rounded bg-slate-900 border border-emerald-700 text-sm text-emerald-300">
+      Imported: <strong x-text="importResult.imported"></strong> | Failed: <strong x-text="importResult.failed"></strong>
+    </div>
+  </template>
+
+  <!-- Key Generator (7, 30, 90, 180, 365 days) -->
+  <div class="bg-slate-900 border border-slate-800 rounded-lg p-5">
+    <h2 class="text-lg font-semibold mb-3">Generate Trial / Subscription License Key</h2>
+    <form @submit.prevent="generateKey()" class="grid grid-cols-1 sm:grid-cols-6 gap-3">
+      <input x-model="newKeyForm.product_slug" required placeholder="product-slug" class="px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+      <select x-model="newKeyForm.plan_days" class="px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm">
+        <option value="7">7 Days (Trial)</option>
+        <option value="30">30 Days</option>
+        <option value="90">90 Days</option>
+        <option value="180">180 Days</option>
+        <option value="365">365 Days</option>
+      </select>
+      <input x-model="newKeyForm.client_email" type="email" required placeholder="client@domain.com" class="px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+      <input x-model="newKeyForm.region" placeholder="Region (e.g. IN-UP)" class="px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+      <input x-model="newKeyForm.max_devices" type="number" min="1" max="50" class="px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+      <button type="submit" class="px-4 py-2 rounded bg-emerald-600 hover:bg-emerald-500 font-semibold text-sm">Generate Key</button>
+    </form>
+
+    <template x-if="lastCreatedKey">
+      <div class="mt-3 p-3 rounded bg-emerald-950/60 border border-emerald-700 text-sm font-mono text-emerald-200">
+        Created: <span x-text="lastCreatedKey.license_key"></span> (<span x-text="lastCreatedKey.plan_days"></span> days)
+      </div>
+    </template>
+  </div>
+
+  <!-- Stats & Expiring Soon -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
+      <div class="text-slate-400 text-xs">Total Matching Keys</div>
+      <div class="text-2xl font-bold text-emerald-400 mt-1" x-text="summary.total_licenses"></div>
+    </div>
+    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
+      <div class="text-slate-400 text-xs">New Keys (Last 7 Days)</div>
+      <div class="text-2xl font-bold text-sky-400 mt-1" x-text="summary.new_keys_7d"></div>
+    </div>
+    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
+      <div class="text-slate-400 text-xs">About to Expire (Within 7 Days)</div>
+      <div class="text-2xl font-bold text-amber-400 mt-1" x-text="summary.expiring_soon_count"></div>
+    </div>
+  </div>
+
+  <!-- Bar Graphs -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
+      <h2 class="text-sm font-semibold text-slate-300 mb-2">Regional User / License Count</h2>
+      <canvas id="regionChart" height="140"></canvas>
+    </div>
+    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
+      <h2 class="text-sm font-semibold text-slate-300 mb-2">Plan Duration Distribution</h2>
+      <canvas id="planChart" height="140"></canvas>
+    </div>
+  </div>
+
+  <!-- Search & Filter Table -->
+  <div class="bg-slate-900 border border-slate-800 rounded-lg p-5 space-y-4">
+    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+      <input x-model="search" @input.debounce.250ms="loadSummary()" placeholder="Search key, client, product..." class="px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+      <select x-model="statusFilter" @change="loadSummary()" class="px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm">
+        <option value="all">All Statuses</option>
+        <option value="active">Active</option>
+        <option value="expired">Expired</option>
+        <option value="revoked">Revoked</option>
+        <option value="locked">Locked</option>
+      </select>
+      <select x-model="planFilter" @change="loadSummary()" class="px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm">
+        <option value="">All Plans</option>
+        <option value="7">7 Days</option>
+        <option value="30">30 Days</option>
+        <option value="90">90 Days</option>
+        <option value="180">180 Days</option>
+        <option value="365">365 Days</option>
+      </select>
+      <input x-model="regionFilter" @change="loadSummary()" placeholder="Region (ALL or IN-UP)" class="px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="text-slate-400 border-b border-slate-800">
+          <tr>
+            <th class="py-2">Key</th>
+            <th class="py-2">Client</th>
+            <th class="py-2">Region</th>
+            <th class="py-2">Plan</th>
+            <th class="py-2">Status</th>
+            <th class="py-2">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="item in summary.licenses" :key="item.id">
+            <tr class="border-b border-slate-800/60">
+              <td class="py-2 font-mono text-emerald-300" x-text="item.license_key"></td>
+              <td class="py-2" x-text="item.client_email"></td>
+              <td class="py-2" x-text="item.region"></td>
+              <td class="py-2" x-text="item.plan_days + 'd'"></td>
+              <td class="py-2" x-text="item.status"></td>
+              <td class="py-2">
+                <button @click="revokeKey(item.license_key)" class="px-2 py-1 rounded bg-rose-700 hover:bg-rose-600 text-xs">Revoke</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<script src="/static/js/dashboard.js"></script>
+{% endblock %}

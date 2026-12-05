@@ -1,0 +1,54 @@
+# Universal License Management — Progress Tracker
+
+## Phase 1: Foundation, SQLite WAL, Auth & Base UI [COMPLETED]
+- [x] Folder structure anchored under `universal-license-management/`
+- [x] SQLite 3 WAL mode, foreign keys, and `busy_timeout` configured in `app/database.py`
+- [x] Core models (`User`, `ApiKey`, `AuditLog`) and default seed admin/owner/developer users
+- [x] Password hashing, session cookies, and `X-API-Key` authentication in `app/security.py`
+- [x] `/auth/login`, `/auth/logout`, `/auth/me`, `/auth/api-keys`, and `/health` endpoints wired
+- [x] Jinja2 + Tailwind + Alpine.js `base.html` and `login.html` templates
+- [x] Phase 1 automated test suite (`tests/test_phase1_db_auth.py`)
+
+## Phase 2: Core Licensing Engine, REST API v1 & Python SDK [PENDING]
+- [ ] 7, 30, 90, 180, 365-day license key generation, verification, expiry & device binding
+- [ ] `/api/v1/licenses/*` endpoints + `sdk/python_license_sdk` (`pip` installable)
+
+## Phase 3: Three Dashboards, Charts, Search/Filter & Import/Export [PENDING]
+- [ ] Owner Dashboard, Developer Dashboard, Client Portal
+- [ ] Region stats, expiring-soon tracking, Chart.js + Matplotlib charts, CSV/JSON import/export
+
+## Phase 4: Owner Self-Lock, Rate Limiting, Local/Cloud Backups & Full Docs [PENDING]
+- [ ] Owner platform trial/key enforcement lock
+- [ ] Rate limiting, local + cloud SQLite backups, and complete `README.md`
+
+# Universal License Management — Progress Tracker
+
+## Phase 1: Foundation, SQLite WAL, Auth & Base UI [COMPLETED]
+- [x] Folder structure anchored under `universal-license-management/`
+- [x] SQLite 3 WAL mode, foreign keys, and `busy_timeout` configured in `app/database.py`
+- [x] Core models (`User`, `ApiKey`, `AuditLog`) and default seed owner/developer users
+- [x] Password hashing, session cookies, and `X-API-Key` authentication in `app/security.py`
+- [x] `/auth/login`, `/auth/logout`, `/auth/me`, `/auth/api-keys`, and `/health` endpoints wired
+- [x] Jinja2 + Tailwind + Alpine.js `base.html` and `login.html` templates
+- [x] Phase 1 automated test suite (`tests/test_phase1_db_auth.py`)
+
+## Phase 2: Core Licensing Engine, REST API v1 & Python SDK [COMPLETED]
+- [x] `LicenseKey` and `DeviceActivation` models in `app/models.py` (Python 3.9 compatible)
+- [x] `app/services/license_service.py` with `7, 30, 90, 180, 365`-day durations, expiry & lock enforcement, device limit, and clock-tamper guard
+- [x] `/api/v1/licenses/*` endpoints wired in `app/routers/license_api.py` and mounted in `app/main.py`
+- [x] `sdk/python_license_sdk` package (`pyproject.toml`, `verifier.py`, `client.py`, `__init__.py`)
+- [x] Phase 2 automated test suite (`tests/test_phase2_licenses_sdk.py`)
+
+## Phase 3: Three Dashboards, Charts, Search/Filter & Import/Export [COMPLETED]
+- [x] `app/services/analytics_service.py` (region distribution, new vs. expiring-soon keys, plan breakdown, Matplotlib PNG chart generator)
+- [x] `app/services/io_service.py` (CSV/JSON export with formula-injection protection + CSV/JSON import with validation)
+- [x] `/api/v1/analytics/*` endpoints wired in `app/routers/analytics_api.py` and mounted in `app/main.py`
+- [x] All 3 Dashboards (`owner_dashboard.html`, `dev_dashboard.html`, `client_portal.html`) + `app/static/js/dashboard.js` with search, filter, Chart.js bar graphs, and import/export
+- [x] Phase 3 automated test suite (`tests/test_phase3_dashboards_io.py`)
+
+## Phase 4: Owner Self-Lock, Rate Limiting, Local/Cloud Backups & Full Docs [COMPLETED]
+- [x] `OwnerPlatformLicense` model & `app/services/owner_service.py` locking key generation when owner platform trial/license expires
+- [x] `app/rate_limiter.py` enforcing sliding-window per-client/IP/API-key request rate limits
+- [x] `app/services/backup_service.py` performing SQLite online snapshots to local `data/backups` and optional cloud webhook/object endpoint
+- [x] `/api/v1/owner/*` endpoints wired in `app/routers/owner_api.py` and Owner UI backup/license controls updated
+- [x] Complete `README.md` (setup, installation, UI walkthrough, SDK & REST API integration) and Phase 4 tests (`tests/test_phase4_owner_backup_rl.py`)
