@@ -75,3 +75,27 @@
 ## Planned Future Extensions
 - Client-side offline grace caching in the Python/SDK integration layer.
 - Expanded device management and session/machine revocation endpoints.
+
+---
+
+# Universal License Management — Project Progress (`PROGRESS.md`)
+
+## Current Status
+- **Active Stage:** Phase 4 (Owner Self-Lock, Rate Limiting, Local/Cloud Backups & Final Documentation)
+- **Authentication & UI Flow:** Login working; role routing across Owner UI, Developer UI, Client Portal, and Profile/KYC is active; `app/rate_limiter.py` hardened in place with `Retry-After` headers and scoped auth/verification helpers.
+
+## Completed Milestones
+- **Core Foundation & Licensing Engine:** Multi-tier plan enforcement (7, 30, 90, 180, 365 days), trial/license verification, and lock/expiry checks.
+- **Multi-Dashboard & Analytics Suite:** Owner Control Center, Developer Key & Client Studio, Client License Portal, search/filtering, Chart.js visualizations, and data import/export.
+- **Security, KYC & UI Hardening:** Python 3.9 typing compatibility fixes, profile/KYC fields (live camera capture, primary/secondary government IDs, phone OTP password flow), and immutable footer enforcement.
+- **Client Onboarding & Profile Visibility:** Developer-scoped client creation/listing endpoints (`/api/v1/clients`) with address, location, and region fields, plus full client profile inspection and assigned license visibility on `/portal/client`.
+- **Rate Limiter Hardening (`app/rate_limiter.py`):** Kept existing `SlidingWindowRateLimiter`, `rate_limiter`, and `enforce_rate_limit(...)` interface intact while adding `Retry-After` on HTTP `429`, optional proxy-aware IP handling, and `enforce_auth_rate_limit` / `enforce_verify_rate_limit`.
+
+## Immediate Next Steps (Phase 4 Completion)
+1. **Call Auth & Verify Limiters in Routers:** Wire `enforce_auth_rate_limit` into login/OTP routes and `enforce_verify_rate_limit` into `/api/v1/licenses/verify`, then add tests asserting HTTP `429` and `Retry-After`.
+2. **Verify Owner Self-Lock & Backups:** Confirm owner license expiry/renewal self-locking behavior and test local drive and cloud backup runs (`/api/v1/owner/backups/run`).
+3. **Complete Setup & SDK Integration Docs:** Document environment variables, deployment steps, and developer SDK integration.
+
+## Planned Future Extensions
+- Client-side offline grace caching in the Python/SDK integration layer.
+- Expanded device management and session/machine revocation endpoints.
