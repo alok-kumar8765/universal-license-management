@@ -12,8 +12,13 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _parse_iso(value: str) -> datetime:
-    dt = datetime.fromisoformat(value)
+def _parse_iso(value: str) -> Optional[datetime]:
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(value)
+    except ValueError:
+        return None
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
@@ -38,13 +43,16 @@ class OfflineLicenseCache:
         machine_id: str,
         expires_at: str,
         plan_days: int,
-    ) -> Path:
-        now = _utc_now()
+    ) -> Optional[Path]:
         exp_dt = _parse_iso(expires_at)
+        if exp_dt is None:
+            return None
+
+        now = _utc_now()
         grace_end = min(now + timedelta(hours=self.grace_hours), exp_dt)
 
         data: dict[str, Any] = {
-            "license_key": license_key.strip(),
+            "license_key": license_key.strip().upper(),
             "product_slug": product_slug.strip(),
             "machine_id": machine_id.strip(),
             "plan_days": int(plan_days),
@@ -58,7 +66,9 @@ class OfflineLicenseCache:
         self.cache_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
         return self.cache_path
 
-    def load_valid_grace(self, license_key: str, product_slug: str, machine_id: str) -> Optional[dict[str, Any]]:
+    def load_valid_grace(
+        self, license_key: str, product_slug: str, machine_id: str
+    ) -> Optional[dict[str, Any]]:
         """Return cached grace state if signature, machine ID, license expiry, and grace window are valid."""
         if not self.cache_path.exists():
             return None
@@ -68,6 +78,9 @@ class OfflineLicenseCache:
         except Exception:
             return None
 
+        if not isinstance(raw, dict):
+            return None
+
         provided_sig = str(raw.get("hmac_sha256") or "")
         body = {k: v for k, v in raw.items() if k != "hmac_sha256"}
         expected_sig = self._sign(body)
@@ -75,24 +88,30 @@ class OfflineLicenseCache:
             return None
 
         if (
-            raw.get("license_key") != license_key.strip()
-            or raw.get("product_slug") != product_slug.strip()
-            or raw.get("machine_id") != machine_id.strip()
+            str(raw.get("license_key") or "").strip().upper() != license_key.strip().upper()
+            or str(raw.get("product_slug") or "").strip() != product_slug.strip()
+            or str(raw.get("machine_id") or "").strip() != machine_id.strip()
         ):
             return None
 
+        exp_dt = _parse_iso(str(raw.get("expires_at") or ""))
+        grace_dt = _parse_iso(str(raw.get("grace_until") or ""))
+        if exp_dt is None or grace_dt is None:
+            return None
+
         now = _utc_now()
-        exp_dt = _parse_iso(str(raw.get("expires_at")))
-        grace_dt = _parse_iso(str(raw.get("grace_until")))
         if now >= exp_dt or now >= grace_dt:
             return None
 
         days_remaining = max(0, int((exp_dt - now).total_seconds() // 86400))
         return {
+            "valid": True,
             "locked": False,
             "reason": "offline_grace_cache",
-            "plan_days": raw.get("plan_days"),
+            "status": "grace",
+            "plan_days": int(raw.get("plan_days") or 0),
             "days_remaining": days_remaining,
+            "expires_at": exp_dt.isoformat(),
             "grace_until": grace_dt.isoformat(),
         }
 

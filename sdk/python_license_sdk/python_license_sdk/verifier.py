@@ -1,9 +1,10 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
 import hashlib
 import hmac
 import platform
 import uuid
-from dataclasses import dataclass
-from datetime import datetime, timezone
 
 
 class LicenseLockedError(RuntimeError):
@@ -17,10 +18,19 @@ def get_machine_fingerprint() -> str:
 
 
 def verify_hmac_signature(
-    signing_secret: str, license_key: str, product_slug: str, plan_days: int, expires_at_iso: str, signature: str
+    signing_secret: str,
+    license_key: str,
+    product_slug: str,
+    plan_days: int,
+    expires_at_iso: str,
+    signature: str,
 ) -> bool:
     canonical = f"{license_key}|{product_slug}|{plan_days}|{expires_at_iso}"
-    expected = hmac.new(signing_secret.encode("utf-8"), canonical.encode("utf-8"), hashlib.sha256).hexdigest()
+    expected = hmac.new(
+        signing_secret.encode("utf-8"),
+        canonical.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
     return hmac.compare_digest(expected, signature)
 
 

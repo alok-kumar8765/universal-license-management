@@ -74,7 +74,7 @@
     <div class="overflow-x-auto">
       <table class="w-full text-left text-xs">
         <thead class="text-slate-400 border-b border-slate-800">
-          <tr><th class="py-2 pr-3">Name</th><th class="py-2 pr-3">Email</th><th class="py-2 pr-3">License Key</th><th class="py-2 pr-3">Plan</th><th class="py-2">Expires At</th></tr>
+          <tr><th class="py-2 pr-3">Name</th><th class="py-2 pr-3">Email</th><th class="py-2 pr-3">License Key</th><th class="py-2 pr-3">Plan</th><th class="py-2 pr-3">Expires At</th><th class="py-2">Devices</th></tr>
         </thead>
         <tbody>
           <template x-for="row in summary.licenses" :key="row.id">
@@ -83,7 +83,45 @@
               <td class="py-2 pr-3" x-text="row.client_email"></td>
               <td class="py-2 pr-3 font-mono text-emerald-300" x-text="row.license_key"></td>
               <td class="py-2 pr-3" x-text="row.plan_days + 'd'"></td>
-              <td class="py-2" x-text="row.expires_at"></td>
+              <td class="py-2 pr-3" x-text="row.expires_at"></td>
+              <td class="py-2">
+                <button type="button" @click="inspectLicenseDevices(row.license_key)" class="px-2.5 py-1 rounded bg-sky-700 hover:bg-sky-600 text-white font-semibold">Devices</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Bound Devices & Machine Revocation -->
+  <div class="bg-slate-900 border border-slate-800 rounded-lg p-5 space-y-4">
+    <h2 class="text-lg font-semibold text-sky-300">Bound Devices &amp; Machine Revocation</h2>
+    <div class="flex flex-wrap gap-2">
+      <input x-model="deviceLicenseKey" type="text" placeholder="Enter or click Devices on a License Key"
+             class="flex-1 min-w-[240px] px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm font-mono" />
+      <button type="button" @click="inspectLicenseDevices()" class="px-4 py-2 rounded bg-sky-600 hover:bg-sky-500 text-sm font-semibold">Load Devices</button>
+    </div>
+    <p x-show="deviceStatusMsg" x-text="deviceStatusMsg" class="text-xs text-slate-400"></p>
+    <div x-show="deviceRows.length > 0" class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead class="text-slate-400 border-b border-slate-800">
+          <tr><th class="py-2 pr-3">Machine ID</th><th class="py-2 pr-3">Hostname</th><th class="py-2 pr-3">Status</th><th class="py-2">Action</th></tr>
+        </thead>
+        <tbody>
+          <template x-for="dev in deviceRows" :key="dev.id">
+            <tr class="border-b border-slate-800/60">
+              <td class="py-2 pr-3 font-mono text-emerald-300" x-text="dev.machine_id"></td>
+              <td class="py-2 pr-3" x-text="dev.hostname || 'N/A'"></td>
+              <td class="py-2 pr-3">
+                <span class="px-2 py-0.5 rounded font-semibold"
+                      :class="dev.is_active ? 'bg-emerald-950 text-emerald-300 border border-emerald-700' : 'bg-rose-950 text-rose-300 border border-rose-700'"
+                      x-text="dev.is_active ? 'Active' : 'Revoked'"></span>
+              </td>
+              <td class="py-2">
+                <button type="button" x-show="dev.is_active" @click="revokeBoundDevice(deviceLicenseKey, dev.machine_id)"
+                        class="px-2.5 py-1 rounded bg-rose-700 hover:bg-rose-600 text-white font-semibold">Revoke Machine</button>
+              </td>
             </tr>
           </template>
         </tbody>

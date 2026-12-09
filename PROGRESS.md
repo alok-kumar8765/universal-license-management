@@ -205,3 +205,50 @@
 
 ---
 
+# Universal License Management — Project Progress (`PROGRESS.md`)
+
+## Current Status
+- **Active Stage:** Phase 4 Complete / Extensions In Progress (Offline SDK Grace Cache & Device Management)
+- **Test & Flow Status:** 14 baseline test cases passing plus `tests/test_offline_cache.py` added; `python_license_sdk` (`__init__.py`, `verifier.py`, `offline_cache.py`, `client.py`) updated with signed offline grace cache integration.
+
+## Completed Milestones
+- **Core Foundation & Licensing Engine:** Multi-tier plan enforcement (7, 30, 90, 180, 365 days), trial/license verification, and lock/expiry checks.
+- **Multi-Dashboard & Analytics Suite:** Owner Control Center, Developer Key & Client Studio, Client License Portal, search/filtering, Chart.js visualizations, and data import/export.
+- **Security, KYC & UI Hardening:** Python 3.9 typing compatibility fixes, profile/KYC fields (live camera capture, primary/secondary government IDs, phone OTP password flow), and immutable footer enforcement.
+- **Client Onboarding & Profile Visibility:** Developer-scoped client creation/listing endpoints (`/api/v1/clients`) with address, location, and region fields, plus full client profile inspection and assigned license visibility on `/portal/client`.
+- **Rate Limiter Hardening, Router Wiring & Passing Test Suite:** Hardened `app/rate_limiter.py`, wired `enforce_auth_rate_limit` in `app/routers/auth_router.py` and `enforce_verify_rate_limit` in `app/routers/license_api.py`, and reached 14 passing tests.
+- **Owner Self-Lock, Backup Helpers & Setup/SDK Docs:** Fixed `app/services/owner_service.py` around `OwnerPlatformLicense` with backup path/cloud helpers and added `SETUP_AND_SDK.md`.
+- **Offline SDK Grace Cache & Client Wiring:** Fixed `python_license_sdk` modules (`__init__.py`, `verifier.py`, `offline_cache.py`, `client.py`) to write/clear and fall back to HMAC-signed offline grace cache on network errors, and added `tests/test_offline_cache.py`.
+- **Device Listing & Revocation Wired in `license_api.py`:** Appended `/devices/revoke` and `/{license_key}/devices` endpoints to `app/routers/license_api.py` with owner/developer authorization and audit logging.
+
+## Immediate Next Steps
+1. **Run Full Test Suite:** Execute `pytest -v` to confirm all baseline tests and `tests/test_offline_cache.py` pass together.
+2. **Add Optional Device Revocation & UI Controls:** Add device revocation tests and/or Developer/Owner UI controls to list and revoke bound devices per license key.
+
+## Planned Future Extensions
+- Dashboard UI controls in Developer/Owner views to list and revoke bound devices per license key.
+
+---
+
+# Universal License Management — Project Progress (`PROGRESS.md`)
+
+## Current Status
+- **Active Stage:** Phase 4 Complete & UI Device Controls Integrated
+- **Test & Flow Status:** 19/19 test cases passing; UI device listing and machine revocation integrated across `dashboard.js`, `dev_dashboard.html`, and `owner_dashboard.html`.
+
+## Completed Milestones
+- **Core Foundation & Licensing Engine:** Multi-tier plan enforcement (7, 30, 90, 180, 365 days), trial/license verification, and lock/expiry checks.
+- **Multi-Dashboard & Analytics Suite:** Owner Control Center, Developer Key & Client Studio, Client License Portal, search/filtering, Chart.js visualizations, and data import/export.
+- **Security, KYC & UI Hardening:** Python 3.9 typing compatibility fixes, profile/KYC fields (live camera capture, primary/secondary government IDs, phone OTP password flow), and immutable footer enforcement.
+- **Client Onboarding & Profile Visibility:** Developer-scoped client creation/listing endpoints (`/api/v1/clients`) with address, location, and region fields, plus full client profile inspection and assigned license visibility on `/portal/client`.
+- **Rate Limiter Hardening, Router Wiring & Passing Test Suite:** Hardened `app/rate_limiter.py` with `Retry-After` headers, wired `enforce_auth_rate_limit` in `app/routers/auth_router.py` and `enforce_verify_rate_limit` in `app/routers/license_api.py`, and achieved 19/19 passing tests.
+- **Owner Self-Lock, Backup Helpers & Setup/SDK Docs:** Fixed `app/services/owner_service.py` around `OwnerPlatformLicense` with backup path/cloud helpers and added `SETUP_AND_SDK.md`.
+- **Offline SDK Grace Cache & Client Wiring:** Fixed `python_license_sdk` modules (`__init__.py`, `verifier.py`, `offline_cache.py`, `client.py`, including `httpx.HTTPError` fix) with all 5 offline cache tests passing.
+- **Device Listing, Revocation & Dashboard UI:** Wired `/devices/revoke` and `/{license_key}/devices` in `app/routers/license_api.py` and added bound-device inspection and machine revocation controls in `dashboard.js`, `dev_dashboard.html`, and `owner_dashboard.html`.
+
+## Immediate Next Steps
+1. **Run Final Smoke Check:** Re-run editable SDK install, `py_compile`, and `pytest -v` after adding the UI device controls.
+2. **Verify End-to-End Device Revocation:** Confirm revoking a device in the UI blocks that `machine_id` on subsequent `/api/v1/licenses/verify` calls.
+
+---
+
