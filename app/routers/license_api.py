@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+from datetime import datetime
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.database import get_db
-from app.models import DeviceActivation, LicenseKey, User
+from app.models import AuditLog, DeviceActivation, LicenseKey, User
 from app.rate_limiter import enforce_rate_limit, enforce_verify_rate_limit
 from app.schemas import (
     LicenseGenerateRequest,
@@ -18,6 +21,20 @@ from app.services.license_service import generate_license, revoke_license, verif
 from app.services.owner_service import require_owner_platform_unlocked
 
 router = APIRouter(prefix="/api/v1/licenses", tags=["Licenses v1"])
+
+
+class DeviceActivationItem(BaseModel):
+    id: int
+    machine_id: str
+    hostname: Optional[str] = None
+    is_active: bool
+    activated_at: Optional[datetime] = None
+    last_seen_at: Optional[datetime] = None
+
+
+class DeviceRevokeRequest(BaseModel):
+    license_key: str = Field(min_length=4, max_length=128)
+    machine_id: str = Field(min_length=1, max_length=255)
 
 
 def _to_record_response(db: Session, lic: LicenseKey) -> LicenseRecordResponse:
@@ -45,6 +62,16 @@ def _to_record_response(db: Session, lic: LicenseKey) -> LicenseRecordResponse:
         expires_at=lic.expires_at,
         active_devices=active_count,
     )
+
+
+def _get_authorized_license(db: Session, license_key: str, user: User) -> LicenseKey:
+    clean_key = license_key.strip().upper()
+    lic = db.scalar(select(LicenseKey).where(LicenseKey.license_key == clean_key))
+    if not lic:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="License key not found")
+    if user.role != "owner" and getattr(lic, "developer_id", None) != user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized for this license")
+    return lic
 
 
 @router.post("/generate", response_model=LicenseRecordResponse, status_code=status.HTTP_201_CREATED)
@@ -110,3 +137,55 @@ def api_list_licenses(request: Request, user: User = Depends(get_current_user), 
             select(LicenseKey).where(LicenseKey.developer_id == user.id).order_by(LicenseKey.id.desc())
         ).all()
     return [_to_record_response(db, r) for r in rows]
+
+
+@router.post("/devices/revoke", response_model=DeviceActivationItem)
+def revoke_license_device(
+    payload: DeviceRevokeRequest,
+    request: Request,
+    user: User = Depends(require_roles("developer", "owner")),
+    db: Session = Depends(get_db),
+):
+    enforce_rate_limit(request, scope="license_device_revoke")
+    lic = _get_authorized_license(db, payload.license_key, user)
+    clean_machine = payload.machine_id.strip()
+
+    device = db.scalar(
+        select(DeviceActivation).where(
+            DeviceActivation.license_id == lic.id,
+            DeviceActivation.machine_id == clean_machine,
+        )
+    )
+    if not device:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device activation not found")
+
+    device.is_active = False
+    ip = request.client.host if request.client else "unknown"
+    db.add(
+        AuditLog(
+            actor_user_id=user.id,
+            action="DEVICE_REVOKED",
+            detail=f"License={lic.license_key} MachineID={clean_machine}",
+            ip_address=ip,
+        )
+    )
+    db.commit()
+    db.refresh(device)
+    return device
+
+
+@router.get("/{license_key}/devices", response_model=list[DeviceActivationItem])
+def list_license_devices(
+    license_key: str,
+    request: Request,
+    user: User = Depends(require_roles("developer", "owner")),
+    db: Session = Depends(get_db),
+):
+    enforce_rate_limit(request, scope="license_devices_list")
+    lic = _get_authorized_license(db, license_key, user)
+    rows = db.scalars(
+        select(DeviceActivation)
+        .where(DeviceActivation.license_id == lic.id)
+        .order_by(DeviceActivation.id.desc())
+    ).all()
+    return list(rows)

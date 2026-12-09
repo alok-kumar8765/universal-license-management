@@ -179,3 +179,29 @@
 
 ---
 
+# Universal License Management — Project Progress (`PROGRESS.md`)
+
+## Current Status
+- **Active Stage:** Phase 4 Complete / Extensions In Progress (Offline SDK Grace Cache & Device Management)
+- **Test & Flow Status:** 14 test cases passing; device revocation (`POST /api/v1/licenses/devices/revoke`) and device listing (`GET /api/v1/licenses/{license_key}/devices`) wired into `app/routers/license_api.py`.
+
+## Completed Milestones
+- **Core Foundation & Licensing Engine:** Multi-tier plan enforcement (7, 30, 90, 180, 365 days), trial/license verification, and lock/expiry checks.
+- **Multi-Dashboard & Analytics Suite:** Owner Control Center, Developer Key & Client Studio, Client License Portal, search/filtering, Chart.js visualizations, and data import/export.
+- **Security, KYC & UI Hardening:** Python 3.9 typing compatibility fixes, profile/KYC fields (live camera capture, primary/secondary government IDs, phone OTP password flow), and immutable footer enforcement.
+- **Client Onboarding & Profile Visibility:** Developer-scoped client creation/listing endpoints (`/api/v1/clients`) with address, location, and region fields, plus full client profile inspection and assigned license visibility on `/portal/client`.
+- **Rate Limiter Hardening, Router Wiring & Passing Test Suite:** Hardened `app/rate_limiter.py`, wired `enforce_auth_rate_limit` in `app/routers/auth_router.py` and `enforce_verify_rate_limit` in `app/routers/license_api.py`, and reached 14 passing tests.
+- **Owner Self-Lock, Backup Helpers & Setup/SDK Docs:** Fixed `app/services/owner_service.py` around `OwnerPlatformLicense` with backup path/cloud helpers and added `SETUP_AND_SDK.md`.
+- **Offline SDK Grace Cache Placement:** Placed `OfflineLicenseCache` at `sdk/python_license_sdk/python_license_sdk/offline_cache.py`.
+- **Device Listing & Revocation Wired in `license_api.py`:** Appended `/devices/revoke` and `/{license_key}/devices` endpoints to `app/routers/license_api.py` with owner/developer authorization and audit logging.
+
+## Immediate Next Steps
+1. **Wire `OfflineLicenseCache` into `python_license_sdk`:** Connect `client.py` / `verifier.py` with `OfflineLicenseCache` for offline fallback.
+2. **Add Unit & Integration Tests:** Cover offline grace cache signature/expiry validation, device revocation enforcement, and owner self-lock/backups in `pytest`.
+
+## Planned Future Extensions
+- Dashboard UI controls in Developer/Owner views to list and revoke bound devices per license key.
+- End-to-end packaging check for `python_license_sdk` (`pip install -e sdk/python_license_sdk`).
+
+---
+
