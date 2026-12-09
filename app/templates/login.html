@@ -1,26 +1,121 @@
 {% extends "base.html" %}
-{% block title %}Login — Universal License Management{% endblock %}
+{% block title %}Sign In — Universal License Management{% endblock %}
 {% block content %}
-<div class="max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-xl p-8 shadow-xl">
-  <h1 class="text-2xl font-bold mb-2">Sign In</h1>
-  <p class="text-slate-400 text-sm mb-6">Phase 1 Foundation — Session &amp; API Key Access</p>
+<div x-data="authLoginPage()" class="max-w-md mx-auto mt-10 bg-slate-900 border border-slate-800 rounded-xl p-8 shadow-xl space-y-6">
+  <h1 class="text-2xl font-bold text-center">Sign In</h1>
+  <p class="text-slate-400 text-sm text-center">
+    Role-based access for Platform Owner, Developers, and Clients.
+  </p>
 
   {% if error %}
-    <div class="mb-4 p-3 rounded bg-rose-950 border border-rose-700 text-rose-200 text-sm">{{ error }}</div>
+    <div class="p-3 rounded bg-rose-950 border border-rose-700 text-rose-200 text-sm">{{ error }}</div>
   {% endif %}
 
   <form method="post" action="/auth/login-form" class="space-y-4">
     <div>
       <label class="block text-sm text-slate-300 mb-1">Email</label>
-      <input type="email" name="email" required class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-white" placeholder="owner@example.com" />
+      <input type="email" name="email" required
+             class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-slate-100 focus:outline-none focus:border-emerald-500" />
     </div>
     <div>
       <label class="block text-sm text-slate-300 mb-1">Password</label>
-      <input type="password" name="password" required class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-white" placeholder="••••••••" />
+      <input type="password" name="password" required
+             class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-slate-100 focus:outline-none focus:border-emerald-500" />
     </div>
-    <button type="submit" class="w-full py-2.5 rounded bg-emerald-600 hover:bg-emerald-500 font-semibold text-white">
-      Continue to Dashboard
+    <button type="submit"
+            class="w-full py-2.5 rounded bg-emerald-600 hover:bg-emerald-500 font-semibold text-white transition">
+      Login
     </button>
   </form>
+
+  <div class="text-center">
+    <button type="button" @click="showForgot = !showForgot" class="text-xs text-sky-400 hover:underline">
+      Forgot Password? Reset via Phone OTP
+    </button>
+  </div>
+
+  <!-- Forgot Password via Phone OTP -->
+  <div x-show="showForgot" x-cloak class="border-t border-slate-800 pt-4 space-y-3">
+    <h2 class="text-sm font-semibold text-amber-300">Forgot Password (Phone OTP Verification)</h2>
+    <template x-if="msg">
+      <div class="p-2 rounded bg-emerald-950 border border-emerald-700 text-emerald-200 text-xs" x-text="msg"></div>
+    </template>
+    <template x-if="err">
+      <div class="p-2 rounded bg-rose-950 border border-rose-700 text-rose-200 text-xs" x-text="err"></div>
+    </template>
+    <input x-model="email" type="email" required placeholder="Registered Email"
+           class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-xs" />
+    <div class="flex gap-2">
+      <input x-model="phone" type="text" required placeholder="Registered Phone (e.g. +91-9876543210)"
+             class="flex-1 px-3 py-2 rounded bg-slate-800 border border-slate-700 text-xs" />
+      <button type="button" @click="sendOtp()" class="px-3 py-2 rounded bg-amber-600 hover:bg-amber-500 text-xs font-semibold">
+        Send OTP
+      </button>
+    </div>
+    <form @submit.prevent="resetPassword()" class="space-y-2">
+      <input x-model="otp" type="text" required placeholder="6-Digit Phone OTP"
+             class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-xs font-mono" />
+      <input x-model="newPassword" type="password" required minlength="8" placeholder="New Password (min 8 chars)"
+             class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-xs" />
+      <button type="submit" class="w-full py-2 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold">
+        Verify OTP &amp; Set New Password
+      </button>
+    </form>
+  </div>
 </div>
+
+<script>
+  function authLoginPage() {
+    return {
+      showForgot: false,
+      email: "",
+      phone: "",
+      otp: "",
+      newPassword: "",
+      msg: "",
+      err: "",
+      fmtErr(data) {
+        if (!data || !data.detail) return "Request failed.";
+        if (typeof data.detail === "string") return data.detail;
+        if (Array.isArray(data.detail)) return data.detail.map(x => `${(x.loc || []).join(".")}: ${x.msg}`).join(" | ");
+        return JSON.stringify(data.detail);
+      },
+      async sendOtp() {
+        this.msg = ""; this.err = "";
+        const res = await fetch("/auth/forgot-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: this.email, phone: this.phone })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          this.otp = data.otp_code;
+          this.msg = `OTP sent to ${data.phone}: ${data.otp_code}`;
+        } else {
+          this.err = this.fmtErr(data);
+        }
+      },
+      async resetPassword() {
+        this.msg = ""; this.err = "";
+        const res = await fetch("/auth/reset-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: this.email,
+            phone: this.phone,
+            otp_code: this.otp,
+            new_password: this.newPassword
+          })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          this.newPassword = "";
+          this.msg = "OTP verified! Password updated. You can now login above.";
+        } else {
+          this.err = this.fmtErr(data);
+        }
+      }
+    };
+  }
+</script>
 {% endblock %}

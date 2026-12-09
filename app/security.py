@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.models import ApiKey, User
+from fastapi.responses import RedirectResponse
+
 
 SESSION_COOKIE_NAME = "ulm_session"
 SESSION_MAX_AGE = 60 * 60 * 24  # 24 hours
@@ -100,3 +102,21 @@ def require_roles(*allowed_roles: str):
         return user
 
     return _role_guard
+
+
+def require_page_roles(*allowed_roles: str):
+    def _page_guard(user: Optional[User] = Depends(get_optional_current_user)):
+        if not user:
+            return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+        if user.role not in allowed_roles:
+            target = (
+                "/dashboard/owner"
+                if user.role == "owner"
+                else "/dashboard/developer"
+                if user.role == "developer"
+                else "/portal/client"
+            )
+            return RedirectResponse(url=target, status_code=status.HTTP_303_SEE_OTHER)
+        return user
+
+    return _page_guard

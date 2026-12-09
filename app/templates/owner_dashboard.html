@@ -1,67 +1,264 @@
 {% extends "base.html" %}
 {% block title %}Owner Dashboard — Universal License Management{% endblock %}
 {% block content %}
-<div x-data="licenseWorkbench()" x-init="loadSummary()" class="space-y-6">
+<div x-data="ownerController()" x-init="initOwner()" class="space-y-6">
   <div class="flex flex-wrap items-center justify-between gap-4">
     <h1 class="text-2xl font-bold">Dashboard 1: Platform Owner Control Center</h1>
-    <div class="flex gap-2">
+    <div class="flex flex-wrap gap-2">
+      <button type="button" @click="openRegModal('developer')" class="px-3 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold">+ Register Developer</button>
+      <button type="button" @click="openRegModal('client')" class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold">+ Register Client</button>
       <a href="/api/v1/analytics/export?format=csv" class="px-3 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm hover:bg-slate-700">Export CSV</a>
       <a href="/api/v1/analytics/export?format=json" class="px-3 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm hover:bg-slate-700">Export JSON</a>
-      <a href="/api/v1/analytics/chart.png" target="_blank" class="px-3 py-1.5 rounded bg-sky-700 text-sm hover:bg-sky-600">Matplotlib PNG</a>
     </div>
   </div>
 
-  <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
-      <div class="text-slate-400 text-xs">Platform Users</div>
-      <div class="text-2xl font-bold text-emerald-400 mt-1">{{ user_count }}</div>
-    </div>
-    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
-      <div class="text-slate-400 text-xs">Filtered Licenses</div>
-      <div class="text-2xl font-bold text-sky-400 mt-1" x-text="summary.total_licenses"></div>
-    </div>
-    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
-      <div class="text-slate-400 text-xs">New Keys (Last 7d)</div>
-      <div class="text-2xl font-bold text-amber-400 mt-1" x-text="summary.new_keys_7d"></div>
-    </div>
-    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
-      <div class="text-slate-400 text-xs">Expiring Soon (7d)</div>
-      <div class="text-2xl font-bold text-rose-400 mt-1" x-text="summary.expiring_soon_count"></div>
+  <!-- Local Drive & Cloud Backup Controls -->
+  <div class="bg-slate-900 border border-slate-800 rounded-lg p-5 space-y-3">
+    <h2 class="text-sm font-semibold text-emerald-300">Database Backup (Local Drive &amp; Cloud)</h2>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
+      <input x-model="backupLocalDir" type="text"
+             class="md:col-span-2 px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm font-mono"
+             placeholder="Optional Local Drive/Folder Path (e.g. D:\LicenseBackups) — blank uses data/backups" />
+      <div class="flex gap-2">
+        <button type="button" @click="triggerBackup(false)" class="flex-1 px-3 py-2 rounded bg-sky-600 hover:bg-sky-500 text-sm font-semibold">Backup Local</button>
+        <button type="button" @click="triggerBackup(true)" class="flex-1 px-3 py-2 rounded bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold">Local + Cloud</button>
+      </div>
     </div>
   </div>
 
-  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
-      <h2 class="text-sm font-semibold text-slate-300 mb-2">Users / Keys by Region</h2>
-      <canvas id="regionChart" height="140"></canvas>
+  <!-- Owner Platform License & Self-Lock Banner -->
+  <div class="bg-slate-900 border border-slate-800 rounded-lg p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+    <div class="space-y-1 text-sm">
+      <div class="font-semibold text-base">
+        Owner Platform License:
+        <span class="font-mono text-emerald-300" x-text="ownerLic.owner_key || 'Loading...'"></span>
+        <span class="ml-2 px-2 py-0.5 rounded text-xs"
+              :class="ownerLic.locked ? 'bg-rose-950 text-rose-300 border border-rose-700' : 'bg-emerald-950 text-emerald-300 border border-emerald-700'"
+              x-text="ownerLic.locked ? 'LOCKED' : 'ACTIVE'"></span>
+      </div>
+      <div class="text-slate-400">
+        Plan: <span x-text="ownerLic.plan_days"></span> days | Days Remaining: <span x-text="ownerLic.days_remaining"></span> | Status: <span x-text="ownerLic.status"></span>
+      </div>
     </div>
-    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4">
-      <h2 class="text-sm font-semibold text-slate-300 mb-2">Licenses by Plan Duration</h2>
-      <canvas id="planChart" height="140"></canvas>
+    <div class="flex items-center gap-2">
+      <select x-model="renewPlanDays" class="px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm">
+        <option value="7">7 Days</option><option value="30">30 Days</option><option value="90">90 Days</option><option value="180">180 Days</option><option value="365">365 Days</option>
+      </select>
+      <button type="button" @click="renewOwnerLicense()" class="px-4 py-2 rounded bg-amber-600 hover:bg-amber-500 text-sm font-semibold">Renew Owner Key</button>
     </div>
   </div>
 
+  <!-- Search & Filter by Name / Mobile / Email / Key -->
+  <div class="bg-slate-900 border border-slate-800 rounded-lg p-4 grid grid-cols-1 md:grid-cols-4 gap-3">
+    <input x-model="search" @input.debounce.250ms="loadSummary()" type="text"
+           placeholder="Search by Name, Mobile, Email, Key, Region..."
+           class="md:col-span-2 px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+    <select x-model="statusFilter" @change="loadSummary()" class="px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm">
+      <option value="all">All Statuses</option><option value="active">Active</option><option value="locked">Locked</option><option value="expired">Expired</option><option value="revoked">Revoked</option>
+    </select>
+    <select x-model="planFilter" @change="loadSummary()" class="px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm">
+      <option value="">All Plans</option><option value="7">7d</option><option value="30">30d</option><option value="90">90d</option><option value="180">180d</option><option value="365">365d</option>
+    </select>
+  </div>
+
+  <!-- In-UI Bar Graph, Line Graph, and Pie Chart -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4"><h2 class="text-sm font-semibold text-slate-300 mb-2">Bar Graph: Licenses by Plan</h2><canvas id="planBarChart" height="165"></canvas></div>
+    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4"><h2 class="text-sm font-semibold text-slate-300 mb-2">Line Graph: Recent Plan Trend</h2><canvas id="trendLineChart" height="165"></canvas></div>
+    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4"><h2 class="text-sm font-semibold text-slate-300 mb-2">Pie Chart: Regional Distribution</h2><canvas id="regionPieChart" height="165"></canvas></div>
+  </div>
+
+  <!-- Issued License Keys (With Name) -->
   <div class="bg-slate-900 border border-slate-800 rounded-lg p-5">
-    <h2 class="text-lg font-semibold mb-3">Recent Audit Logs</h2>
+    <h2 class="text-lg font-semibold mb-3">Issued License Keys (<span x-text="summary.total_licenses"></span>)</h2>
     <div class="overflow-x-auto">
-      <table class="w-full text-left text-sm">
+      <table class="w-full text-left text-xs">
         <thead class="text-slate-400 border-b border-slate-800">
-          <tr><th class="py-2">Action</th><th class="py-2">Detail</th><th class="py-2">IP</th></tr>
+          <tr><th class="py-2 pr-3">Name</th><th class="py-2 pr-3">Email</th><th class="py-2 pr-3">License Key</th><th class="py-2 pr-3">Plan</th><th class="py-2">Expires At</th></tr>
         </thead>
         <tbody>
-          {% for log in recent_logs %}
-          <tr class="border-b border-slate-800/60">
-            <td class="py-2 font-mono text-emerald-300">{{ log.action }}</td>
-            <td class="py-2 text-slate-300">{{ log.detail }}</td>
-            <td class="py-2 text-slate-400">{{ log.ip_address }}</td>
-          </tr>
-          {% else %}
-          <tr><td colspan="3" class="py-4 text-slate-400">No audit entries yet.</td></tr>
-          {% endfor %}
+          <template x-for="row in summary.licenses" :key="row.id">
+            <tr class="border-b border-slate-800/60">
+              <td class="py-2 pr-3 font-semibold text-white" x-text="row.client_name || 'N/A'"></td>
+              <td class="py-2 pr-3" x-text="row.client_email"></td>
+              <td class="py-2 pr-3 font-mono text-emerald-300" x-text="row.license_key"></td>
+              <td class="py-2 pr-3" x-text="row.plan_days + 'd'"></td>
+              <td class="py-2" x-text="row.expires_at"></td>
+            </tr>
+          </template>
         </tbody>
       </table>
     </div>
   </div>
+
+  <!-- Users KYC Table -->
+  <div class="bg-slate-900 border border-slate-800 rounded-lg p-5">
+    <h2 class="text-lg font-semibold mb-3">Developers &amp; Clients — KYC &amp; Fraud Review</h2>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead class="text-slate-400 border-b border-slate-800">
+          <tr><th class="py-2 pr-3">User</th><th class="py-2 pr-3">Mobile / Email</th><th class="py-2 pr-3">Gov ID #1</th><th class="py-2 pr-3">Status</th><th class="py-2">Actions</th></tr>
+        </thead>
+        <tbody>
+          <template x-for="u in usersList" :key="u.id">
+            <tr class="border-b border-slate-800/60 align-top">
+              <td class="py-2 pr-3"><div class="font-semibold text-white" x-text="u.full_name"></div><div class="text-slate-400" x-text="'@' + u.username + ' · ' + u.role"></div></td>
+              <td class="py-2 pr-3"><div x-text="u.phone || 'N/A'"></div><div class="text-slate-400" x-text="u.email"></div></td>
+              <td class="py-2 pr-3"><div x-text="u.gov_id_1_type"></div><div class="font-mono" x-text="u.gov_id_1_number"></div></td>
+              <td class="py-2 pr-3"><span class="px-2 py-0.5 rounded font-semibold" x-text="u.verification_status"></span></td>
+              <td class="py-2 space-y-1">
+                <button type="button" @click="selectedUser = u" class="block w-full px-2 py-1 rounded bg-sky-700 hover:bg-sky-600 text-white">Full Info</button>
+                <button type="button" @click="setUserKyc(u.id, 'verified', '', true)" class="block w-full px-2 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-white">Verify</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Register Developer / Client Modal -->
+  <div x-show="regModal.open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+    <div class="max-w-lg w-full rounded-xl bg-slate-900 border border-slate-700 p-6 space-y-3">
+      <div class="flex justify-between items-center"><h3 class="text-lg font-bold" x-text="'Register ' + regModal.role"></h3><button type="button" @click="regModal.open = false" class="text-xs px-2 py-1 rounded bg-slate-800">Close</button></div>
+      <form @submit.prevent="submitManagedUser()" class="space-y-3 text-xs">
+        <input x-model="regModal.full_name" type="text" required placeholder="Full Name *" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700" />
+        <input x-model="regModal.username" type="text" required placeholder="Username *" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700" />
+        <input x-model="regModal.email" type="email" required placeholder="Login Email *" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700" />
+        <input x-model="regModal.password" type="text" required minlength="6" placeholder="Login Password *" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700" />
+        <input x-model="regModal.phone" type="text" required placeholder="Mobile Number *" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700" />
+        <button type="submit" class="w-full py-2 rounded bg-emerald-600 hover:bg-emerald-500 font-semibold">Create Account</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Safe Single Person Full Info Modal (<template x-if="selectedUser">) -->
+  <template x-if="selectedUser">
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+      <div class="max-w-2xl w-full rounded-xl bg-slate-900 border border-slate-700 p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <h3 class="text-lg font-bold text-white">Full User Profile &amp; KYC Record</h3>
+          <button type="button" @click="selectedUser = null" class="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs">Close</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+          <div>
+            <div class="text-xs text-slate-400 mb-1">Profile / Camera Photo</div>
+            <template x-if="selectedUser.profile_photo_b64">
+              <img :src="`data:${selectedUser.profile_photo_mime || 'image/jpeg'};base64,${selectedUser.profile_photo_b64}`" alt="Profile Photo" class="w-40 h-40 rounded-lg object-cover border border-slate-700" />
+            </template>
+          </div>
+          <div class="space-y-1 text-sm">
+            <div><span class="text-slate-400">Name:</span> <span class="font-semibold" x-text="selectedUser.full_name"></span></div>
+            <div><span class="text-slate-400">Username:</span> <span class="font-mono text-emerald-300" x-text="'@' + selectedUser.username"></span></div>
+            <div><span class="text-slate-400">Role:</span> <span x-text="selectedUser.role"></span></div>
+            <div><span class="text-slate-400">Email:</span> <span x-text="selectedUser.email"></span></div>
+            <div><span class="text-slate-400">Mobile:</span> <span x-text="selectedUser.phone || 'N/A'"></span></div>
+            <div><span class="text-slate-400">Location:</span> <span x-text="selectedUser.location || 'N/A'"></span></div>
+            <div><span class="text-slate-400">Address:</span> <span x-text="selectedUser.address || 'N/A'"></span></div>
+            <div><span class="text-slate-400">Gov ID #1:</span> <span x-text="(selectedUser.gov_id_1_type || '') + ' — ' + (selectedUser.gov_id_1_number || '')"></span></div>
+            <div><span class="text-slate-400">Gov ID #2:</span> <span x-text="(selectedUser.gov_id_2_type || 'None') + ' — ' + (selectedUser.gov_id_2_number || '')"></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- Popup Modal -->
+  <div x-show="popup.open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+    <div class="max-w-md w-full rounded-xl border p-6 shadow-2xl"
+         :class="popup.success ? 'bg-slate-900 border-emerald-600 text-emerald-100' : 'bg-slate-900 border-rose-600 text-rose-100'">
+      <h3 class="text-lg font-bold mb-2" x-text="popup.title"></h3>
+      <p class="text-sm break-all mb-4" x-text="popup.message"></p>
+      <button type="button" @click="popup.open = false" class="px-4 py-2 rounded bg-slate-800 hover:bg-slate-700 text-sm font-semibold">Close</button>
+    </div>
+  </div>
 </div>
+
 <script src="/static/js/dashboard.js"></script>
+<script>
+  function ownerController() {
+    const base = licenseWorkbench();
+    return {
+      ...base,
+      renewPlanDays: "365",
+      backupLocalDir: "",
+      usersList: [],
+      selectedUser: null,
+      regModal: { open: false, role: "client", full_name: "", username: "", email: "", password: "", phone: "" },
+      ownerLic: { owner_key: "", plan_days: 14, status: "active", locked: false, days_remaining: 0 },
+      async initOwner() { await this.loadSummary(); await this.loadOwnerStatus(); await this.loadUsers(); },
+      openRegModal(role) {
+        this.regModal = { open: true, role, full_name: "", username: "", email: "", password: "", phone: "" };
+      },
+      async submitManagedUser() {
+        const res = await fetch("/api/v1/owner/users/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(this.regModal)
+        });
+        const data = await res.json();
+        if (res.ok) {
+          this.regModal.open = false;
+          await this.loadUsers();
+          this.showPopup(true, "Account Created", `Role: ${data.role} | Email: ${data.email}`);
+        } else {
+          this.showPopup(false, "Registration Failed", data.detail || "Unable to create user.");
+        }
+      },
+      async loadOwnerStatus() {
+        const res = await fetch("/api/v1/owner/license-status");
+        if (res.ok) this.ownerLic = await res.json();
+      },
+      async loadUsers() {
+        const res = await fetch("/api/v1/owner/users");
+        if (res.ok) this.usersList = await res.json();
+      },
+      async renewOwnerLicense() {
+        const res = await fetch("/api/v1/owner/license/renew", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ plan_days: Number(this.renewPlanDays), is_trial: false })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          this.ownerLic = data;
+          this.showPopup(true, "Owner License Renewed", `New Key: ${this.ownerLic.owner_key} (${this.ownerLic.plan_days} days)`);
+        } else {
+          this.showPopup(false, "Renewal Failed", data.detail || "Unable to renew owner license.");
+        }
+      },
+      async triggerBackup(includeCloud) {
+        const payload = { include_cloud: includeCloud, local_dir: this.backupLocalDir.trim() || null };
+        const res = await fetch("/api/v1/owner/backups/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const b = await res.json();
+        if (res.ok) {
+          const cloudNote = includeCloud && b.cloud_setup
+            ? ` | Cloud Setup: Add [${(b.cloud_setup.missing_keys || []).join(", ")}] in ${b.cloud_setup.config_files.join(" or ")}.`
+            : "";
+          this.showPopup(true, includeCloud ? "Local + Cloud Backup Processed" : "Local Backup Created", `Saved File: ${b.file_path} (${b.size_bytes} bytes) | Cloud: ${b.cloud_status}${cloudNote}`);
+        } else {
+          this.showPopup(false, "Database Backup Failed", b.detail || "Backup operation failed.");
+        }
+      },
+      async setUserKyc(userId, verificationStatus, fraudFlagReason, isActive) {
+        const res = await fetch(`/api/v1/owner/users/${userId}/verify`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ verification_status: verificationStatus, fraud_flag_reason: fraudFlagReason, is_active: isActive })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          await this.loadUsers();
+          this.showPopup(true, "KYC Status Updated", `${data.username} is now '${data.verification_status}'.`);
+        } else {
+          this.showPopup(false, "KYC Update Failed", data.detail || "Unable to update user verification.");
+        }
+      }
+    };
+  }
+</script>
 {% endblock %}

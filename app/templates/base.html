@@ -6,37 +6,66 @@
   <title>{% block title %}Universal License Management{% endblock %}</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>[x-cloak] { display: none !important; }</style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen">
-  <nav class="border-b border-slate-800 bg-slate-900/90 px-6 py-4 flex items-center justify-between">
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+  <nav class="bg-slate-900 border-b border-slate-800 px-6 py-3 flex items-center justify-between">
     <div class="flex items-center gap-6">
       <a href="/" class="text-lg font-bold tracking-tight text-emerald-400">Universal License Mgmt</a>
       <div class="hidden md:flex items-center gap-4 text-sm text-slate-300">
-        <a href="/dashboard/owner" class="hover:text-white">Owner UI</a>
-        <a href="/dashboard/developer" class="hover:text-white">Developer UI</a>
+        {% if user and user.role == "owner" %}
+          <a href="/dashboard/owner" class="hover:text-white">Owner UI</a>
+        {% endif %}
+        {% if user and user.role in ("developer", "owner") %}
+          <a href="/dashboard/developer" class="hover:text-white">Developer UI</a>
+        {% endif %}
         <a href="/portal/client" class="hover:text-white">Client Portal</a>
+        {% if user %}
+          <a href="/profile" class="hover:text-white">Profile &amp; Password</a>
+        {% endif %}
       </div>
     </div>
     <div class="flex items-center gap-3 text-sm">
       {% if user %}
         <span class="text-slate-400">{{ user.email }} ({{ user.role }})</span>
-        <button onclick="logoutSession()" class="px-3 py-1.5 rounded bg-rose-600 hover:bg-rose-500 text-white">Logout</button>
+        <button onclick="fetch('/auth/logout', {method:'POST'}).then(() => location.href='/login')"
+                class="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+          Logout
+        </button>
       {% else %}
-        <a href="/login" class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white">Login</a>
+        <a href="/login" class="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-medium">Login</a>
       {% endif %}
     </div>
   </nav>
 
-  <main class="max-w-6xl mx-auto px-6 py-8">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-6 py-8">
     {% block content %}{% endblock %}
   </main>
 
+  <footer id="locked-system-footer" class="border-t border-slate-800 bg-slate-900/95 px-6 py-4 text-center text-xs text-slate-400">
+    Developer By Alok Kumar Kaushal copyright @2026
+  </footer>
+
   <script>
-    async function logoutSession() {
-      await fetch("/auth/logout", { method: "POST" });
-      window.location.href = "/login";
-    }
+    (function enforceLockedFooter() {
+      const EXPECTED_TEXT = "Developed By Alok Kumar Kaushal || copyright @2026";
+      const footer = document.getElementById("locked-system-footer");
+      if (!footer) return;
+
+      const restoreFooter = () => {
+        if (footer.textContent.trim() !== EXPECTED_TEXT) {
+          footer.textContent = EXPECTED_TEXT;
+        }
+        footer.style.display = "block";
+        footer.style.visibility = "visible";
+        footer.style.opacity = "1";
+      };
+
+      restoreFooter();
+      const observer = new MutationObserver(restoreFooter);
+      observer.observe(footer, { childList: true, characterData: true, subtree: true, attributes: true });
+    })();
   </script>
 </body>
 </html>

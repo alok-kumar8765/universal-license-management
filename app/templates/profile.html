@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% block title %}Profile &amp; KYC — Universal License Management{% endblock %}
+{% block content %}
+<div x-data="profileManager()" x-init="loadCurrentUser()" class="max-w-4xl mx-auto space-y-6">
+  <h1 class="text-2xl font-bold">Profile, Photo, Gov IDs &amp; Password ({{ user.role }})</h1>
+
+  <template x-if="notice">
+    <div class="p-3 rounded bg-emerald-950 border border-emerald-700 text-emerald-200 text-sm" x-text="notice"></div>
+  </template>
+  <template x-if="errMsg">
+    <div class="p-3 rounded bg-rose-950 border border-rose-700 text-rose-200 text-sm break-words" x-text="errMsg"></div>
+  </template>
+
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-5">
+    <h2 class="text-lg font-semibold text-emerald-300">Profile &amp; Identity Documents</h2>
+
+    <form @submit.prevent="saveProfile()" class="space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Username</label>
+          <input x-model="profile.username" type="text" required class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Email</label>
+          <input x-model="profile.email" type="email" required class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Full Name</label>
+          <input x-model="profile.full_name" type="text" required class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Mobile Number</label>
+          <input x-model="profile.phone" type="text" required class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Location</label>
+          <input x-model="profile.location" type="text" required class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Region</label>
+          <input x-model="profile.region" type="text" required class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-xs text-slate-400 mb-1">Address</label>
+          <input x-model="profile.address" type="text" required class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+        </div>
+      </div>
+
+      <!-- Profile Photo: Upload OR Live Camera Capture -->
+      <div class="p-4 rounded-lg bg-slate-800/70 border border-slate-700 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-sm font-semibold text-sky-300">Profile Photo (Upload File or Capture Live Camera)</span>
+          <div class="flex gap-2">
+            <button type="button" @click="openCam()" class="px-3 py-1.5 rounded bg-sky-600 hover:bg-sky-500 text-xs font-semibold">Open Camera</button>
+            <button type="button" @click="snapCam()" class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold">Capture Live Photo</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+          <video x-ref="vid" autoplay playsinline muted class="w-full h-32 object-cover rounded bg-black border border-slate-700"></video>
+          <canvas x-ref="cvs" width="240" height="180" class="w-full h-32 object-cover rounded bg-slate-950 border border-slate-700"></canvas>
+          <div class="space-y-2">
+            <input type="file" accept="image/*" @change="onFilePick($event, 'photo')" class="w-full text-xs text-slate-300" />
+            <template x-if="profile.profile_photo_b64">
+              <img :src="`data:${profile.profile_photo_mime || 'image/jpeg'};base64,${profile.profile_photo_b64}`"
+                   alt="Saved Photo" class="w-16 h-16 rounded object-cover border border-emerald-500" />
+            </template>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gov ID 1 (Compulsory) -->
+      <div class="p-4 rounded-lg bg-slate-800/70 border border-slate-700 space-y-3">
+        <span class="text-sm font-semibold text-emerald-300">Government ID #1 (Compulsory) *</span>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input x-model="profile.gov_id_1_type" type="text" required placeholder="ID Type (e.g. Passport, PAN, Driving License)"
+                 class="px-3 py-2 rounded bg-slate-900 border border-slate-700 text-xs" />
+          <input x-model="profile.gov_id_1_number" type="text" required placeholder="ID Document Number *"
+                 class="px-3 py-2 rounded bg-slate-900 border border-slate-700 text-xs font-mono" />
+          <input type="file" accept="image/*,.pdf" @change="onFilePick($event, 'id1')" class="text-xs text-slate-300" />
+        </div>
+        <div class="text-xs text-slate-400" x-show="profile.gov_id_1_filename" x-text="'ID #1 File: ' + profile.gov_id_1_filename"></div>
+      </div>
+
+      <!-- Gov ID 2 (Optional Second ID) -->
+      <div class="p-4 rounded-lg bg-slate-800/70 border border-slate-700 space-y-3">
+        <span class="text-sm font-semibold text-amber-300">Government ID #2 (Optional)</span>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input x-model="profile.gov_id_2_type" type="text" placeholder="Second ID Type (Optional)"
+                 class="px-3 py-2 rounded bg-slate-900 border border-slate-700 text-xs" />
+          <input x-model="profile.gov_id_2_number" type="text" placeholder="Second ID Number (Optional)"
+                 class="px-3 py-2 rounded bg-slate-900 border border-slate-700 text-xs font-mono" />
+          <input type="file" accept="image/*,.pdf" @change="onFilePick($event, 'id2')" class="text-xs text-slate-300" />
+        </div>
+        <div class="text-xs text-slate-400" x-show="profile.gov_id_2_filename" x-text="'ID #2 File: ' + profile.gov_id_2_filename"></div>
+      </div>
+
+      <button type="submit" class="px-5 py-2.5 rounded bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold">
+        Save Profile &amp; IDs
+      </button>
+    </form>
+  </div>
+
+  <!-- Change Password via Phone OTP -->
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-4">
+    <h2 class="text-lg font-semibold text-sky-300">Change Password (via Phone OTP)</h2>
+    <div class="flex flex-wrap gap-2">
+      <input x-model="pwd.phone" type="text" required placeholder="Phone Number"
+             class="flex-1 min-w-[220px] px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+      <button type="button" @click="sendChangeOtp()" class="px-4 py-2 rounded bg-amber-600 hover:bg-amber-500 text-sm font-semibold">
+        Send OTP to Phone
+      </button>
+    </div>
+    <form @submit.prevent="changePassWithOtp()" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <input x-model="pwd.otp_code" type="text" required placeholder="Enter 6-Digit Phone OTP"
+             class="px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm font-mono" />
+      <input x-model="pwd.new_password" type="password" required minlength="8" placeholder="New Password (min 8 chars)"
+             class="px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+      <div class="sm:col-span-2">
+        <button type="submit" class="px-4 py-2 rounded bg-sky-600 hover:bg-sky-500 text-sm font-semibold">
+          Verify OTP &amp; Change Password
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function profileManager() {
+    return {
+      notice: "",
+      errMsg: "",
+      stream: null,
+      profile: {
+        username: {{ (user.username or ("user_" ~ user.id)) | tojson }},
+        email: {{ user.email | tojson }},
+        full_name: {{ user.full_name | tojson }},
+        phone: {{ (user.phone or "+91-9000000000") | tojson }},
+        address: {{ (user.address or "India") | tojson }},
+        location: {{ (user.location or "Lucknow, IN-UP") | tojson }},
+        region: {{ (user.region or "IN-UP") | tojson }},
+        profile_photo_mime: "image/jpeg",
+        profile_photo_b64: "",
+        gov_id_1_type: "Passport",
+        gov_id_1_number: "",
+        gov_id_1_filename: "",
+        gov_id_1_mime: "",
+        gov_id_1_b64: "",
+        gov_id_2_type: "",
+        gov_id_2_number: "",
+        gov_id_2_filename: "",
+        gov_id_2_mime: "",
+        gov_id_2_b64: ""
+      },
+      pwd: { phone: {{ (user.phone or "+91-9000000000") | tojson }}, otp_code: "", new_password: "" },
+      clearAlerts() { this.notice = ""; this.errMsg = ""; },
+      formatErr(data) {
+        if (!data || !data.detail) return "Operation failed.";
+        if (typeof data.detail === "string") return data.detail;
+        if (Array.isArray(data.detail)) return data.detail.map(e => `${(e.loc || []).join(".")}: ${e.msg}`).join(" | ");
+        return JSON.stringify(data.detail);
+      },
+      async loadCurrentUser() {
+        const res = await fetch("/auth/me");
+        if (res.ok) {
+          const u = await res.json();
+          this.profile = { ...this.profile, ...u };
+        }
+      },
+      async openCam() {
+        this.clearAlerts();
+        try {
+          this.stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          this.$refs.vid.srcObject = this.stream;
+          await this.$refs.vid.play();
+        } catch (err) {
+          this.errMsg = `Camera error: ${err.message || err}`;
+        }
+      },
+      snapCam() {
+        const v = this.$refs.vid, c = this.$refs.cvs;
+        if (!v || !v.videoWidth) { this.errMsg = "Open camera first."; return; }
+        const ctx = c.getContext("2d");
+        c.width = v.videoWidth; c.height = v.videoHeight;
+        ctx.drawImage(v, 0, 0, c.width, c.height);
+        this.profile.profile_photo_mime = "image/jpeg";
+        this.profile.profile_photo_b64 = c.toDataURL("image/jpeg", 0.85).split(",")[1] || "";
+        if (this.stream) { this.stream.getTracks().forEach(t => t.stop()); this.stream = null; }
+      },
+      onFilePick(ev, target) {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const b64 = String(reader.result || "").split(",")[1] || "";
+          if (target === "photo") {
+            this.profile.profile_photo_mime = file.type || "image/jpeg";
+            this.profile.profile_photo_b64 = b64;
+          } else if (target === "id1") {
+            this.profile.gov_id_1_filename = file.name;
+            this.profile.gov_id_1_mime = file.type || "application/octet-stream";
+            this.profile.gov_id_1_b64 = b64;
+          } else if (target === "id2") {
+            this.profile.gov_id_2_filename = file.name;
+            this.profile.gov_id_2_mime = file.type || "application/octet-stream";
+            this.profile.gov_id_2_b64 = b64;
+          }
+        };
+        reader.readAsDataURL(file);
+      },
+      async saveProfile() {
+        this.clearAlerts();
+        if (!this.profile.gov_id_1_number || !this.profile.gov_id_1_b64) {
+          this.errMsg = "Primary Government ID #1 (number + file/image) is compulsory.";
+          return;
+        }
+        const res = await fetch("/auth/profile", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(this.profile)
+        });
+        const data = await res.json();
+        if (res.ok) this.notice = `Profile & KYC saved for @${data.username}.`;
+        else this.errMsg = this.formatErr(data);
+      },
+      async sendChangeOtp() {
+        this.clearAlerts();
+        const res = await fetch("/auth/change-password/send-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone: this.pwd.phone })
+        });
+        const data = await res.json();
+        if (res.ok) { this.pwd.otp_code = data.otp_code; this.notice = `OTP sent to ${data.phone}: ${data.otp_code}`; }
+        else this.errMsg = this.formatErr(data);
+      },
+      async changePassWithOtp() {
+        this.clearAlerts();
+        const res = await fetch("/auth/change-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(this.pwd)
+        });
+        const data = await res.json();
+        if (res.ok) { this.pwd.new_password = ""; this.notice = "Password changed successfully."; }
+        else this.errMsg = this.formatErr(data);
+      }
+    };
+  }
+</script>
+{% endblock %}
