@@ -52,3 +52,26 @@
 - [x] `app/services/backup_service.py` performing SQLite online snapshots to local `data/backups` and optional cloud webhook/object endpoint
 - [x] `/api/v1/owner/*` endpoints wired in `app/routers/owner_api.py` and Owner UI backup/license controls updated
 - [x] Complete `README.md` (setup, installation, UI walkthrough, SDK & REST API integration) and Phase 4 tests (`tests/test_phase4_owner_backup_rl.py`)
+
+---
+
+# Universal License Management — Project Progress (`PROGRESS.md`)
+
+## Current Status
+- **Active Stage:** Phase 4 (Owner Self-Lock, Rate Limiting, Local/Cloud Backups & Final Documentation)
+- **Authentication & UI Flow:** Login working; role routing across Owner UI, Developer UI, Client Portal, and Profile/KYC is active.
+
+## Completed Milestones
+- **Core Foundation & Licensing Engine:** Multi-tier plan enforcement (7, 30, 90, 180, 365 days), trial/license verification, and lock/expiry checks.
+- **Multi-Dashboard & Analytics Suite:** Owner Control Center, Developer Key & Client Studio, Client License Portal, search/filtering, Chart.js visualizations, and data import/export.
+- **Security, KYC & UI Hardening:** Python 3.9 typing compatibility fixes, profile/KYC fields (live camera capture, primary/secondary government IDs, phone OTP password flow), and immutable footer enforcement.
+- **Client Onboarding & Profile Visibility (Latest):** Developer-scoped client creation/listing endpoints (`/api/v1/clients`) with address, location, and region fields, plus full client profile inspection and assigned license visibility on `/portal/client`.
+
+## Immediate Next Steps (Phase 4 Completion)
+1. **Verify End-to-End Client & License Flow:** Confirm newly created clients log in cleanly, view their profile/address and assigned licenses on `/portal/client`, and activate/check keys via `/api/v1/licenses/verify`.
+2. **Finalize Rate Limiting & Owner Self-Lock:** Audit rate limits on auth and verification endpoints and verify owner license expiry/renewal self-locking behavior.
+3. **Complete Backup Configuration & Setup Docs:** Test local drive and cloud backup runs (`/api/v1/owner/backups/run`) and write setup, environment variable, and developer SDK integration documentation.
+
+## Planned Future Extensions
+- Client-side offline grace caching in the Python/SDK integration layer.
+- Expanded device management and session/machine revocation endpoints.
