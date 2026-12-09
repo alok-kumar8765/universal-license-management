@@ -2,6 +2,7 @@ README.md
 pyproject.toml
 python_license_sdk/__init__.py
 python_license_sdk/client.py
+python_license_sdk/offline_cache.py
 python_license_sdk/verifier.py
 universal_license_sdk.egg-info/PKG-INFO
 universal_license_sdk.egg-info/SOURCES.txt

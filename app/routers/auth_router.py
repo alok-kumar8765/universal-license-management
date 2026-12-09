@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.models import ApiKey, AuditLog, User
+from app.rate_limiter import enforce_auth_rate_limit
 from app.schemas import (
     ApiKeyCreateRequest,
     ApiKeyCreatedResponse,
@@ -63,7 +64,7 @@ class PublicRegisterRequest(BaseModel):
     gov_id_1_b64: str = Field(default="")
 
 
-def _record_audit(db: Session, user_id: int | None, action: str, detail: str, request: Request) -> None:
+def _record_audit(db: Session, user_id: Optional[int], action: str, detail: str, request: Request) -> None:
     ip = request.client.host if request.client else "unknown"
     db.add(AuditLog(actor_user_id=user_id, action=action, detail=detail, ip_address=ip))
     db.commit()
@@ -232,6 +233,7 @@ def send_change_password_otp(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    enforce_auth_rate_limit(request, action="otp_send", limit=5)
     req_digits = _normalize_phone(payload.phone)
     user_digits = _normalize_phone(user.phone)
     if not req_digits:
@@ -254,6 +256,7 @@ def change_password_with_otp(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    enforce_auth_rate_limit(request, action="otp_verify", limit=10)
     req_digits = _normalize_phone(payload.phone)
     expected_otp = _compute_phone_otp("CHANGE_PWD", user.email, req_digits, user.password_hash)
     if not hmac.compare_digest(payload.otp_code.strip(), expected_otp):
@@ -269,6 +272,7 @@ def change_password_with_otp(
 
 @router.post("/forgot-password")
 def forgot_password_send_otp(payload: ForgotPasswordOtpRequest, request: Request, db: Session = Depends(get_db)):
+    enforce_auth_rate_limit(request, action="forgot_otp", limit=5)
     clean_email = payload.email.lower().strip()
     req_digits = _normalize_phone(payload.phone)
     user = db.scalar(select(User).where(User.email == clean_email))
@@ -289,6 +293,7 @@ def forgot_password_send_otp(payload: ForgotPasswordOtpRequest, request: Request
 
 @router.post("/reset-password")
 def reset_password_with_otp(payload: ResetPasswordWithOtpRequest, request: Request, db: Session = Depends(get_db)):
+    enforce_auth_rate_limit(request, action="reset_otp", limit=10)
     clean_email = payload.email.lower().strip()
     req_digits = _normalize_phone(payload.phone)
     user = db.scalar(select(User).where(User.email == clean_email))
@@ -307,6 +312,7 @@ def reset_password_with_otp(payload: ResetPasswordWithOtpRequest, request: Reque
 
 @router.post("/login", response_model=UserResponse)
 def login_json(payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
+    enforce_auth_rate_limit(request, action="login", limit=10)
     user = db.scalar(select(User).where(User.email == payload.email.lower().strip()))
     if not user or not verify_password(payload.password, user.password_hash) or not user.is_active:
         _record_audit(db, user.id if user else None, "LOGIN_FAILED", f"Failed login for {payload.email}", request)
@@ -331,6 +337,7 @@ def login_form(
     password: str = Form(...),
     db: Session = Depends(get_db),
 ):
+    enforce_auth_rate_limit(request, action="login_form", limit=10)
     user = db.scalar(select(User).where(User.email == email.lower().strip()))
     if not user or not verify_password(password, user.password_hash) or not user.is_active:
         return RedirectResponse(url="/login?error=Invalid+credentials", status_code=status.HTTP_303_SEE_OTHER)

@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import DeviceActivation, LicenseKey, User
-from app.rate_limiter import enforce_rate_limit
+from app.rate_limiter import enforce_rate_limit, enforce_verify_rate_limit
 from app.schemas import (
     LicenseGenerateRequest,
     LicenseRecordResponse,
@@ -70,14 +70,14 @@ def api_generate_license(
 
 @router.post("/verify", response_model=LicenseVerifyResponse)
 def api_verify_license(payload: LicenseVerifyRequest, request: Request, db: Session = Depends(get_db)):
-    enforce_rate_limit(request, scope="license_verify")
+    enforce_verify_rate_limit(request, license_key=payload.license_key, limit=60)
     ip = request.client.host if request.client else "unknown"
     return verify_and_enforce_license(db=db, payload=payload, ip_address=ip)
 
 
 @router.post("/activate", response_model=LicenseVerifyResponse)
 def api_activate_license(payload: LicenseVerifyRequest, request: Request, db: Session = Depends(get_db)):
-    enforce_rate_limit(request, scope="license_activate")
+    enforce_verify_rate_limit(request, license_key=payload.license_key, limit=60)
     ip = request.client.host if request.client else "unknown"
     return verify_and_enforce_license(db=db, payload=payload, ip_address=ip)
 

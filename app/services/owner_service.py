@@ -3,10 +3,12 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
+from pathlib import Path
 import secrets
+from typing import Any, Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from app.config import settings
+from app.config import BASE_DIR, settings
 from app.models import AuditLog, OwnerPlatformLicense
 
 
@@ -51,7 +53,7 @@ def ensure_owner_platform_license(db: Session) -> OwnerPlatformLicense:
     return record
 
 
-def get_owner_license_state(db: Session) -> dict:
+def get_owner_license_state(db: Session) -> dict[str, Any]:
     rec = ensure_owner_platform_license(db)
     now = _now_utc()
     exp = _ensure_aware(rec.expires_at)
@@ -82,8 +84,12 @@ def require_owner_platform_unlocked(db: Session) -> None:
 
 
 def renew_owner_platform_license(
-    db: Session, plan_days: int, is_trial: bool = False, actor_id: int | None = None, ip_address: str = "unknown"
-) -> dict:
+    db: Session,
+    plan_days: int,
+    is_trial: bool = False,
+    actor_id: Optional[int] = None,
+    ip_address: str = "unknown",
+) -> dict[str, Any]:
     rec = ensure_owner_platform_license(db)
     now = _now_utc()
     new_exp = now + timedelta(days=plan_days)
@@ -106,3 +112,29 @@ def renew_owner_platform_license(
     )
     db.commit()
     return get_owner_license_state(db)
+
+
+def resolve_backup_directory(local_dir: Optional[str] = None) -> Path:
+    """Resolve backup target folder safely and create it if missing."""
+    default_dir = BASE_DIR / "data" / "backups"
+    if not local_dir or not local_dir.strip():
+        target = default_dir
+    else:
+        raw = Path(local_dir.strip()).expanduser()
+        if ".." in raw.parts:
+            raise ValueError("Invalid backup directory path: '..' traversal is not allowed.")
+        target = raw if raw.is_absolute() else (BASE_DIR / raw)
+
+    target.mkdir(parents=True, exist_ok=True)
+    return target
+
+
+def check_cloud_backup_config() -> dict[str, Any]:
+    """Inspect environment/settings for optional cloud backup credentials."""
+    required_keys = ["CLOUD_BACKUP_BUCKET", "CLOUD_BACKUP_PROVIDER"]
+    missing = [k for k in required_keys if not getattr(settings, k, None)]
+    return {
+        "configured": len(missing) == 0,
+        "missing_keys": missing,
+        "config_files": [".env", "app/config.py"],
+    }
