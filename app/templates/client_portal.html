@@ -1,24 +1,71 @@
 {% extends "base.html" %}
 {% block title %}Client License Portal — Universal License Management{% endblock %}
 {% block content %}
-<div x-data="clientChecker()" class="max-w-xl mx-auto bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-4">
-  <h1 class="text-2xl font-bold">Dashboard 3: Client License Activation &amp; Lock Status</h1>
-  <p class="text-slate-400 text-sm">Verify whether your license key is active or locked due to expiry / device limit.</p>
-
-  <form @submit.prevent="checkLicense()" class="space-y-3">
-    <input x-model="licenseKey" required placeholder="ULM-030D-XXXX-XXXX-XXXX-XXXX" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm font-mono" />
-    <input x-model="productSlug" required placeholder="product-slug" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
-    <input x-model="machineId" required placeholder="Machine / Device ID" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
-    <button type="submit" class="w-full py-2.5 rounded bg-emerald-600 hover:bg-emerald-500 font-semibold text-sm">Check &amp; Activate</button>
-  </form>
-
-  <template x-if="result">
-    <div class="p-4 rounded border text-sm space-y-1"
-         :class="result.locked ? 'bg-rose-950/60 border-rose-700 text-rose-200' : 'bg-emerald-950/60 border-emerald-700 text-emerald-200'">
-      <div><strong>State:</strong> <span x-text="result.locked ? 'LOCKED' : 'ACTIVE'"></span> (<span x-text="result.reason"></span>)</div>
-      <div><strong>Plan:</strong> <span x-text="result.plan_days"></span> days | <strong>Days Remaining:</strong> <span x-text="result.days_remaining"></span></div>
+<div class="max-w-3xl mx-auto space-y-6">
+  {% if user %}
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-4">
+    <h1 class="text-2xl font-bold text-emerald-300">Client Account &amp; Assigned Licenses</h1>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm bg-slate-950/60 border border-slate-800 rounded-lg p-4">
+      <div><span class="text-slate-400">Name:</span> <span class="font-semibold text-white">{{ user.full_name }}</span></div>
+      <div><span class="text-slate-400">Username:</span> <span class="font-mono text-emerald-300">@{{ user.username }}</span></div>
+      <div><span class="text-slate-400">Email:</span> <span>{{ user.email }}</span></div>
+      <div><span class="text-slate-400">Mobile:</span> <span>{{ user.phone or "Not provided" }}</span></div>
+      <div><span class="text-slate-400">Region / Location:</span> <span>{{ user.region }} — {{ user.location }}</span></div>
+      <div><span class="text-slate-400">Status:</span> <span>{{ user.verification_status }}</span></div>
+      <div class="sm:col-span-2"><span class="text-slate-400">Address:</span> <span class="text-white">{{ user.address or "Not provided" }}</span></div>
     </div>
-  </template>
+
+    <div>
+      <h2 class="text-base font-semibold mb-2">Your Assigned Licenses</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2 pr-3">License Key</th>
+              <th class="py-2 pr-3">Product</th>
+              <th class="py-2 pr-3">Plan</th>
+              <th class="py-2">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if licenses %}
+              {% for lic in licenses %}
+              <tr class="border-b border-slate-800/60">
+                <td class="py-2 pr-3 font-mono text-emerald-300">{{ lic.license_key }}</td>
+                <td class="py-2 pr-3">{{ lic.product_slug }}</td>
+                <td class="py-2 pr-3">{{ lic.plan_days }}d</td>
+                <td class="py-2">{{ lic.status }}</td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr><td colspan="4" class="py-3 text-slate-400">No licenses assigned to {{ user.email }} yet.</td></tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div x-data="clientChecker()" class="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-4">
+    <h2 class="text-xl font-bold">Client License Activation &amp; Lock Status</h2>
+    <p class="text-slate-400 text-sm">Verify whether your license key is active or locked due to expiry / device limit.</p>
+
+    <form @submit.prevent="checkLicense()" class="space-y-3">
+      <input x-model="licenseKey" required placeholder="ULM-030D-XXXX-XXXX-XXXX-XXXX" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm font-mono" />
+      <input x-model="productSlug" required placeholder="product-slug" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+      <input x-model="machineId" required placeholder="Machine / Device ID" class="w-full px-3 py-2 rounded bg-slate-800 border border-slate-700 text-sm" />
+      <button type="submit" class="w-full py-2.5 rounded bg-emerald-600 hover:bg-emerald-500 font-semibold text-sm">Check &amp; Activate</button>
+    </form>
+
+    <template x-if="result">
+      <div class="p-4 rounded border text-sm space-y-1"
+           :class="result.locked ? 'bg-rose-950/60 border-rose-700 text-rose-200' : 'bg-emerald-950/60 border-emerald-700 text-emerald-200'">
+        <div><strong>State:</strong> <span x-text="result.locked ? 'LOCKED' : 'ACTIVE'"></span> (<span x-text="result.reason"></span>)</div>
+        <div><strong>Plan:</strong> <span x-text="result.plan_days"></span> days | <strong>Days Remaining:</strong> <span x-text="result.days_remaining"></span></div>
+      </div>
+    </template>
+  </div>
 </div>
 
 <script>

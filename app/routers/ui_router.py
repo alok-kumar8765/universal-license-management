@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from app.config import BASE_DIR
 from app.database import get_db
-from app.models import ApiKey, AuditLog, User
+from app.models import ApiKey, AuditLog, LicenseKey, User
 from app.security import get_optional_current_user
 
 router = APIRouter(tags=["UI"])
@@ -87,5 +87,17 @@ def dev_dashboard_page(
 
 
 @router.get("/portal/client", response_class=HTMLResponse)
-def client_portal_page(request: Request, user: Optional[User] = Depends(get_optional_current_user)):
-    return templates.TemplateResponse("client_portal.html", {"request": request, "user": user})
+def client_portal_page(
+    request: Request,
+    user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+):
+    licenses = []
+    if user:
+        licenses = db.scalars(
+            select(LicenseKey).where(LicenseKey.client_email == user.email).order_by(LicenseKey.id.desc())
+        ).all()
+    return templates.TemplateResponse(
+        "client_portal.html",
+        {"request": request, "user": user, "licenses": licenses},
+    )

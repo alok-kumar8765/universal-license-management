@@ -74,24 +74,44 @@
         <input x-model="clientForm.email" type="email" required placeholder="Client Login Email *" class="px-3 py-2 rounded bg-slate-800 border border-slate-700" />
         <input x-model="clientForm.password" type="text" required minlength="6" placeholder="Initial Login Password *" class="px-3 py-2 rounded bg-slate-800 border border-slate-700" />
         <input x-model="clientForm.phone" type="text" required placeholder="Mobile Number *" class="px-3 py-2 rounded bg-slate-800 border border-slate-700" />
-        <button type="submit" class="px-4 py-2 rounded bg-sky-600 hover:bg-sky-500 font-semibold">Create Client Login</button>
+        <input x-model="clientForm.region" type="text" required placeholder="Region (e.g. IN-UP)" class="px-3 py-2 rounded bg-slate-800 border border-slate-700" />
+        <input x-model="clientForm.location" type="text" placeholder="City / Location (e.g. Lucknow)" class="px-3 py-2 rounded bg-slate-800 border border-slate-700" />
+        <input x-model="clientForm.address" type="text" required placeholder="Full Street / Billing Address *" class="md:col-span-2 px-3 py-2 rounded bg-slate-800 border border-slate-700" />
+        <button type="submit" class="md:col-span-3 px-4 py-2 rounded bg-sky-600 hover:bg-sky-500 font-semibold">Create Client Login</button>
       </form>
     </div>
 
     <div class="bg-slate-900 border border-slate-800 rounded-lg p-5">
-      <h3 class="text-base font-semibold mb-3">My Registered Clients</h3>
+      <h3 class="text-base font-semibold mb-3">My Registered Clients (<span x-text="myClients.length"></span>)</h3>
       <div class="overflow-x-auto">
         <table class="w-full text-left text-xs">
           <thead class="text-slate-400 border-b border-slate-800">
-            <tr><th class="py-2 pr-3">Name</th><th class="py-2 pr-3">Username</th><th class="py-2 pr-3">Email</th><th class="py-2">Mobile</th></tr>
+            <tr>
+              <th class="py-2 pr-3">Name</th>
+              <th class="py-2 pr-3">Username / Email</th>
+              <th class="py-2 pr-3">Mobile</th>
+              <th class="py-2 pr-3">Region &amp; Location</th>
+              <th class="py-2 pr-3">Full Address</th>
+              <th class="py-2">Profile</th>
+            </tr>
           </thead>
           <tbody>
             <template x-for="c in myClients" :key="c.id">
-              <tr class="border-b border-slate-800/60">
-                <td class="py-2 pr-3 font-semibold" x-text="c.full_name"></td>
-                <td class="py-2 pr-3 font-mono text-emerald-300" x-text="c.username"></td>
-                <td class="py-2 pr-3" x-text="c.email"></td>
-                <td class="py-2" x-text="c.phone"></td>
+              <tr class="border-b border-slate-800/60 align-top">
+                <td class="py-2 pr-3 font-semibold text-white" x-text="c.full_name"></td>
+                <td class="py-2 pr-3">
+                  <div class="font-mono text-emerald-300" x-text="'@' + c.username"></div>
+                  <div class="text-slate-400" x-text="c.email"></div>
+                </td>
+                <td class="py-2 pr-3" x-text="c.phone || 'N/A'"></td>
+                <td class="py-2 pr-3">
+                  <div class="font-semibold text-sky-300" x-text="c.region || 'N/A'"></div>
+                  <div class="text-slate-400" x-text="c.location || 'N/A'"></div>
+                </td>
+                <td class="py-2 pr-3 text-slate-200 max-w-xs" x-text="c.address || 'Not provided'"></td>
+                <td class="py-2">
+                  <button type="button" @click="viewClientProfile(c.id)" class="px-2.5 py-1 rounded bg-sky-700 hover:bg-sky-600 text-white font-semibold">Full Profile</button>
+                </td>
               </tr>
             </template>
           </tbody>
@@ -99,6 +119,30 @@
       </div>
     </div>
   </div>
+
+  <!-- Full Client Profile Modal -->
+  <template x-if="selectedClient">
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+      <div class="max-w-xl w-full rounded-xl bg-slate-900 border border-slate-700 p-6 space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <h3 class="text-lg font-bold text-white">Full Client Profile</h3>
+          <button type="button" @click="selectedClient = null" class="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs">Close</button>
+        </div>
+        <div class="space-y-1.5 text-sm">
+          <div><span class="text-slate-400">Client ID:</span> <span class="font-mono" x-text="selectedClient.id"></span></div>
+          <div><span class="text-slate-400">Full Name:</span> <span class="font-semibold" x-text="selectedClient.full_name"></span></div>
+          <div><span class="text-slate-400">Username:</span> <span class="font-mono text-emerald-300" x-text="'@' + selectedClient.username"></span></div>
+          <div><span class="text-slate-400">Email:</span> <span x-text="selectedClient.email"></span></div>
+          <div><span class="text-slate-400">Mobile:</span> <span x-text="selectedClient.phone || 'N/A'"></span></div>
+          <div><span class="text-slate-400">Region:</span> <span x-text="selectedClient.region || 'N/A'"></span></div>
+          <div><span class="text-slate-400">Location:</span> <span x-text="selectedClient.location || 'N/A'"></span></div>
+          <div><span class="text-slate-400">Address:</span> <span class="text-white" x-text="selectedClient.address || 'Not provided'"></span></div>
+          <div><span class="text-slate-400">Verification Status:</span> <span x-text="selectedClient.verification_status"></span></div>
+          <div><span class="text-slate-400">Active:</span> <span x-text="selectedClient.is_active ? 'Yes' : 'No'"></span></div>
+        </div>
+      </div>
+    </div>
+  </template>
 
   <!-- Popup Modal -->
   <div x-show="popup.open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
@@ -119,26 +163,57 @@
       ...base,
       activeTab: "keys",
       myClients: [],
-      clientForm: { full_name: "", username: "", email: "", password: "", phone: "" },
+      selectedClient: null,
+      clientForm: {
+        full_name: "",
+        username: "",
+        email: "",
+        password: "",
+        phone: "",
+        region: {{ (user.region or "IN-UP") | tojson }},
+        location: "",
+        address: ""
+      },
       async initDev() {
         await this.loadSummary();
         await this.loadClients();
       },
       async loadClients() {
-        const res = await fetch("/api/v1/owner/users");
+        const res = await fetch("/api/v1/clients");
         if (res.ok) this.myClients = await res.json();
       },
+      async viewClientProfile(clientId) {
+        const res = await fetch(`/api/v1/clients/${clientId}`);
+        if (res.ok) {
+          this.selectedClient = await res.json();
+        } else {
+          const data = await res.json().catch(() => ({}));
+          this.showPopup(false, "Profile Load Failed", data.detail || "Unable to load client profile.");
+        }
+      },
       async registerClient() {
-        const payload = { ...this.clientForm, role: "client" };
-        const res = await fetch("/api/v1/owner/users/register", {
+        const res = await fetch("/api/v1/clients", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(this.clientForm)
         });
         const data = await res.json();
         if (res.ok) {
-          this.showPopup(true, "Client Account Created", `Login ID: ${data.email} | Password: ${this.clientForm.password} (Client can change password in Profile)`);
-          this.clientForm = { full_name: "", username: "", email: "", password: "", phone: "" };
+          this.showPopup(
+            true,
+            "Client Account Created",
+            `Login ID: ${data.email} | Password: ${this.clientForm.password} | Region: ${data.region} | Address: ${data.address || "N/A"}`
+          );
+          this.clientForm = {
+            full_name: "",
+            username: "",
+            email: "",
+            password: "",
+            phone: "",
+            region: {{ (user.region or "IN-UP") | tojson }},
+            location: "",
+            address: ""
+          };
           await this.loadClients();
         } else {
           this.showPopup(false, "Client Creation Failed", data.detail || "Unable to create client.");

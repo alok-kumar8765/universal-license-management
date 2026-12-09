@@ -7,7 +7,7 @@ from sqlalchemy import select, text
 from app.config import BASE_DIR, settings
 from app.database import Base, SessionLocal, engine
 from app.models import User
-from app.routers import analytics_api, auth_router, license_api, owner_api, ui_router
+from app.routers import analytics_api, auth_router, client_router, license_api, owner_api, ui_router
 from app.security import hash_password
 from app.services.owner_service import ensure_owner_platform_license
 
@@ -158,6 +158,7 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "app" / "static")), na
 
 app.include_router(ui_router.router)
 app.include_router(auth_router.router)
+app.include_router(client_router.router)
 app.include_router(license_api.router)
 app.include_router(analytics_api.router)
 app.include_router(owner_api.router)
