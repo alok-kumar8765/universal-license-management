@@ -1,42 +1,35 @@
-name: ULMS CI
+name: CI Pipeline
 
 on:
   push:
-    branches: [main]
+    branches: [main, master, develop]
   pull_request:
-    branches: [main]
+    branches: [main, master, develop]
 
 jobs:
-  backend-and-sdk:
+  test-and-compile:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: ["3.9", "3.11", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-      - name: Install and test backend
-        working-directory: backend
-        run: |
-          pip install -e ".[dev]"
-          pytest
-      - name: Install and test Python SDK
-        working-directory: sdk/python
-        run: |
-          pip install -e ".[dev]"
-          pytest
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-  frontend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          node-version: "22"
-      - name: Install and build frontend
-        working-directory: frontend
+          python-version: ["3.9", "3.11", "3.12"]
+
+      - name: Install dependencies
         run: |
-          npm install
-          npm run build
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest httpx
+          pip install --no-build-isolation --no-deps sdk/python_license_sdk
+
+      - name: Bytecode compile check
+        run: |
+          python -m compileall app sdk/python_license_sdk/python_license_sdk tests
+
+      - name: Run pytest test suite
+        env:
+          SECRET_KEY: ci-test-secret-key-change-in-prod
+        run: |
+          pytest -v

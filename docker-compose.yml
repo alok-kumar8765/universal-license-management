@@ -1,0 +1,12 @@
+services:
+  web:
+    build: .
+    container_name: ulm_web
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./app/static/exports:/app/app/static/exports
+    restart: unless-stopped

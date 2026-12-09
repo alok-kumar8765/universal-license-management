@@ -1,0 +1,46 @@
+name: Frontend & Dashboards
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - app/static/**
+      - app/templates/**
+      - app/routers/ui_router.py
+      - tests/test_phase3_dashboards_io.py
+      - .github/workflows/frontend.yml
+  pull_request:
+    branches: [main, master]
+    paths:
+      - app/static/**
+      - app/templates/**
+      - app/routers/ui_router.py
+      - tests/test_phase3_dashboards_io.py
+      - .github/workflows/frontend.yml
+
+jobs:
+  frontend-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ["3.9","3.11","3.12"]
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest httpx
+
+      - name: Verify templates and static assets exist
+        run: |
+          python -c "import pathlib; files = ['app/static/js/dashboard.js', 'app/templates/base.html', 'app/templates/client_portal.html', 'app/templates/dev_dashboard.html', 'app/templates/login.html', 'app/templates/owner_dashboard.html', 'app/templates/profile.html']; missing = [f for f in files if not pathlib.Path(f).exists()]; assert not missing, f'Missing: {missing}'"
+
+      - name: Run dashboard and I/O tests
+        env:
+          SECRET_KEY: frontend-ci-secret-key
+        run: |
+          pytest -v tests/test_phase3_dashboards_io.py
